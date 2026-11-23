@@ -24,17 +24,17 @@ const styles = {
   commentRowNested: "flex gap-2 pt-2",
   commentContent: "min-w-0 flex-1",
   commentTop: "flex items-center gap-2",
-  commentUser: "text-sm font-medium text-text-main hover:text-primary",
-  commentUserNested: "text-xs font-medium text-text-main hover:text-primary",
-  commentMessage: "mt-1 text-sm text-text-main leading-relaxed",
-  commentMessageNested: "mt-0.5 text-xs text-text-main leading-relaxed",
+  commentUser: "text-sm font-medium text-text-main hover:text-primary break-all",
+  commentUserNested: "text-xs font-medium text-text-main hover:text-primary break-all",
+  commentMessage: "mt-1 text-sm text-text-main leading-relaxed break-words",
+  commentMessageNested: "mt-0.5 text-xs text-text-main leading-relaxed break-words",
   commentActions: "mt-2 flex gap-4 text-xs text-text-muted",
-  commentActionsNested: "mt-1 flex gap-3 text-[11px] text-text-muted",
+  commentActionsNested: "mt-1 flex flex-wrap gap-3 text-[11px] text-text-muted",
   replyBtn: "min-h-11 min-w-11 scroll-mt-20 hover:text-primary transition-colors",
   repliesToggle: "min-h-11 hover:text-primary transition-colors",
-  repliesSection: "mt-2 ml-2 flex flex-col gap-2 border-l-2 border-border-light pl-3",
-  replyInputWrap: "mt-2 flex gap-2 items-start",
-  replyInput: "flex-1 min-w-0 scroll-mt-20 text-xs border border-border rounded-[5px] px-2 py-1.5 bg-surface text-text-main resize-none focus:outline-none focus:border-text-secondary placeholder:text-text-muted",
+  repliesSection: "mt-2 flex flex-col gap-2 border-l-2 border-border-light pl-1",
+  replyInputWrap: "mt-2 flex flex-col gap-2 items-start",
+  replyInput: "w-full min-w-0 scroll-mt-20 text-xs border border-border rounded-[5px] px-2 py-1.5 bg-surface text-text-main resize-none focus:outline-none focus:border-text-secondary placeholder:text-text-muted",
   replySubmit: "min-h-11 min-w-11 text-[11px] px-2.5 py-1.5 bg-primary text-white rounded-[5px] hover:bg-primary-dark transition-colors disabled:opacity-60",
   replyCancel: "min-h-11 min-w-11 text-[11px] px-2 py-1.5 text-text-muted hover:text-text-main",
   state: "px-6 py-8 text-center text-text-muted",
@@ -182,7 +182,7 @@ function CommentRow({
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
             />
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap gap-1">
               <button type="submit" className={styles.replySubmit} disabled={submitting || !replyText.trim()}>
                 {submitting ? "..." : "Reply"}
               </button>

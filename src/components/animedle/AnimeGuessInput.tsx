@@ -154,7 +154,8 @@ export default function AnimeGuessInput({ onGuess, disabled = false }: Props) {
               key={anime.malId}
               type="button"
               className={styles.dropdownItem}
-              onMouseDown={(e) => { e.preventDefault(); selectAnime(anime.name); }}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => selectAnime(anime.name)}
             >
               {anime.imgMedium && (
                 <img

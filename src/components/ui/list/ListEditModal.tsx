@@ -3,6 +3,7 @@ import { X, Star, Trash2, Check } from 'lucide-react';
 import type { UserListEntry, ListState } from '@/hooks/useUserList';
 import type { WatchState } from '@/types/anime';
 import ListDialog from './ListDialog';
+import { extractApiError } from '@/lib/apiErrors';
 
 const STATE_OPTIONS: { value: ListState; label: string; activeClass: string }[] = [
   { value: 'WATCHING',      label: 'Watching',       activeClass: 'border-status-blue text-status-blue bg-status-blue/10'   },
@@ -41,8 +42,8 @@ const styles = {
   starClearIdle: 'border-border text-text-secondary hover:border-primary',
   starBtn:       'group/star relative w-11 h-11 flex items-center justify-center',
   starCount:     'text-sm font-semibold text-text-main ml-1',
-  footer:        'flex items-center justify-between p-4 border-t border-border-light bg-app-bg',
-  deleteConfirm: 'flex items-center gap-2',
+  footer:        'flex flex-wrap gap-3 items-center justify-between p-4 border-t border-border-light bg-app-bg',
+  deleteConfirm: 'flex flex-wrap items-center gap-2',
   deleteWarn:    'text-xs text-status-red',
   deleteYes:     'text-xs font-semibold text-white bg-status-red px-3 py-1.5 rounded-[4px] hover:opacity-80 transition-opacity disabled:opacity-50',
   deleteCancel:  'text-xs text-text-secondary hover:text-text-main transition-colors',
@@ -57,15 +58,19 @@ interface Props {
   onClose: () => void;
   onUpdateState: (malId: number, state: WatchState, episodes?: number) => Promise<void>;
   onUpdateRating: (malId: number, rating: number) => Promise<void>;
-  onDelete: (malId: number, hasRating: boolean) => Promise<void>;
+  onDelete: (malId: number) => Promise<void>;
+  onDeleteRating: (malId: number) => Promise<void>;
 }
 
-export default function ListEditModal({ entry, onClose, onUpdateState, onUpdateRating, onDelete }: Props) {
+export default function ListEditModal({ entry, onClose, onUpdateState, onUpdateRating, onDelete, onDeleteRating }: Props) {
   const [selectedState, setSelectedState] = useState<ListState>(entry.state);
   const [episodes, setEpisodes] = useState(entry.numEpisodesWatched);
   const [rating, setRating] = useState<number>(entry.userRate ?? 0);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState('');
+  const [savedWatch, setSavedWatch] = useState({ state: entry.state, episodes: entry.numEpisodesWatched });
+  const [savedRating, setSavedRating] = useState<number | null>(entry.userRate);
 
   const episodePct = entry.numEpisodesTotal > 0
     ? (episodes / entry.numEpisodesTotal) * 100
@@ -73,14 +78,19 @@ export default function ListEditModal({ entry, onClose, onUpdateState, onUpdateR
 
   async function handleSave() {
     setSaving(true);
+    setError('');
     try {
-      if (selectedState !== entry.state || episodes !== entry.numEpisodesWatched) {
+      if (selectedState !== savedWatch.state || episodes !== savedWatch.episodes) {
         await onUpdateState(entry.malId, selectedState as WatchState, episodes);
+        setSavedWatch({ state: selectedState, episodes });
       }
-      if (rating !== (entry.userRate ?? 0)) {
+      if (rating !== (savedRating ?? 0)) {
         await onUpdateRating(entry.malId, rating);
+        setSavedRating(rating);
       }
       onClose();
+    } catch (err) {
+      setError(extractApiError(err, 'Could not save changes. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -88,9 +98,21 @@ export default function ListEditModal({ entry, onClose, onUpdateState, onUpdateR
 
   async function handleDelete() {
     setSaving(true);
+    setError('');
+    let ratingRemoved = savedRating === null;
     try {
-      await onDelete(entry.malId, entry.userRate !== null);
+      if (!ratingRemoved) {
+        await onDeleteRating(entry.malId);
+        setSavedRating(null);
+        setRating(0);
+        ratingRemoved = true;
+      }
+      await onDelete(entry.malId);
       onClose();
+    } catch (err) {
+      setError(ratingRemoved && savedRating !== null
+        ? 'Rating removed, but the item could not be removed from your list. Please try again.'
+        : extractApiError(err, 'Could not remove this item. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -183,6 +205,7 @@ export default function ListEditModal({ entry, onClose, onUpdateState, onUpdateR
           </div>
         </div>
 
+        {error && <p role="alert" className="px-5 pb-3 text-sm text-status-red">{error}</p>}
         <div className={styles.footer}>
           {confirmDelete ? (
             <div className={styles.deleteConfirm}>

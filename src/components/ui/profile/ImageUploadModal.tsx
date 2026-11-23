@@ -44,11 +44,13 @@ const ACCEPTED = 'image/jpeg,image/png,image/webp';
 export default function ImageUploadModal({ type, username, onSuccess, onClose }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const imgRef   = useRef<HTMLImageElement>(null);
+  const cropRef = useRef<HTMLDivElement>(null);
 
   const [preview,     setPreview]     = useState<string | null>(null);
   const [displaySize, setDisplaySize] = useState({ w: 0, h: 0 });
   const [offset,      setOffset]      = useState({ x: 0, y: 0 });
   const [isDragging,  setIsDragging]  = useState(false);
+  const [cropScale, setCropScale] = useState(1);
   const dragOrigin = useRef({ x: 0, y: 0 });
 
   const [loading, setLoading] = useState(false);
@@ -59,6 +61,16 @@ export default function ImageUploadModal({ type, username, onSuccess, onClose }:
   useEffect(() => {
     return () => { if (preview) URL.revokeObjectURL(preview); };
   }, [preview]);
+
+  useEffect(() => {
+    const container = cropRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setCropScale(entry.contentRect.width / cropW);
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [preview, cropW]);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -79,13 +91,13 @@ export default function ImageUploadModal({ type, username, onSuccess, onClose }:
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
     setIsDragging(true);
-    dragOrigin.current = { x: e.clientX - offset.x, y: e.clientY - offset.y };
+    dragOrigin.current = { x: e.clientX / cropScale - offset.x, y: e.clientY / cropScale - offset.y };
   }
 
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!isDragging || !displaySize.w) return;
-    const newX = Math.min(0, Math.max(cropW - displaySize.w, e.clientX - dragOrigin.current.x));
-    const newY = Math.min(0, Math.max(cropH - displaySize.h, e.clientY - dragOrigin.current.y));
+    const newX = Math.min(0, Math.max(cropW - displaySize.w, e.clientX / cropScale - dragOrigin.current.x));
+    const newY = Math.min(0, Math.max(cropH - displaySize.h, e.clientY / cropScale - dragOrigin.current.y));
     setOffset({ x: newX, y: newY });
   }
 
@@ -171,9 +183,10 @@ export default function ImageUploadModal({ type, username, onSuccess, onClose }:
         ) : (
           /* Crop tool */
           <div className="flex flex-col items-center gap-2">
+            <div ref={cropRef} className="relative w-full overflow-hidden" style={{ maxWidth: cropW, aspectRatio: `${cropW} / ${cropH}` }}>
             <div
               className="relative overflow-hidden rounded-[5px] border border-border select-none"
-              style={{ width: cropW, height: cropH, cursor: isDragging ? 'grabbing' : 'grab' }}
+              style={{ width: cropW, height: cropH, transform: `scale(${cropScale})`, transformOrigin: 'top left', touchAction: 'none', cursor: isDragging ? 'grabbing' : 'grab' }}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -194,6 +207,7 @@ export default function ImageUploadModal({ type, username, onSuccess, onClose }:
                   userSelect: 'none',
                 }}
               />
+            </div>
             </div>
             <p className="text-xs text-text-muted">Drag to reposition</p>
             <button

@@ -17,7 +17,7 @@ const styles = {
   eyebrow: 'text-[11px] font-black uppercase tracking-[0.3em] text-primary',
   title: 'mt-1 text-[30px] font-medium leading-none text-text-main md:text-[34px]',
   subtitle: 'mt-2 max-w-[620px] text-sm leading-snug text-text-muted',
-  grid: 'relative z-10 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 min-[1800px]:grid-cols-7',
+  grid: 'relative z-10 grid [grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-2',
   day: 'min-h-[160px] rounded-[14px] border border-border-light bg-app-bg/85 p-3 transition hover:-translate-y-0.5 hover:shadow-card',
   dayToday: 'border-primary/60 bg-primary/10 dark:bg-[#4a3520] shadow-[0_8px_22px_rgba(255,158,0,0.16)]',
   dayTitle: 'mb-3 flex items-center justify-between gap-2 text-sm font-black text-text-main',

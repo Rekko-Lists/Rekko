@@ -26,12 +26,12 @@ const styles = {
   menuItemDanger: "w-full rounded-btn px-3 py-2 text-left text-xs text-status-red hover:bg-border-light",
   divider: "h-px bg-border mx-0",
   body: "px-4 py-3 text-sm text-text-main leading-relaxed",
-  media: "px-4 py-4 flex flex-col items-start gap-4 md:flex-row md:justify-between md:gap-6",
-  relatedCol: "w-full max-w-[360px] flex-shrink-0 flex flex-col gap-2 md:min-w-[290px]",
+  media: "px-4 py-4 flex flex-col flex-wrap items-start gap-4 md:flex-row md:justify-between md:gap-6",
+  relatedCol: "w-full max-w-[360px] flex flex-col gap-2 md:w-auto md:flex-1 md:min-w-[290px]",
   relatedHead: "flex items-baseline gap-2",
   relLabel: "text-xs text-text-muted",
   bigImage:
-    "w-full max-h-[250px] overflow-hidden rounded-card bg-gradient-to-br from-slate-400 to-slate-700 cursor-zoom-in md:ml-auto md:max-w-[440px]",
+    "w-full max-h-[250px] overflow-hidden rounded-card bg-gradient-to-br from-slate-400 to-slate-700 cursor-zoom-in md:ml-auto md:flex-1 md:min-w-[180px] md:max-w-[440px]",
   bigImg: "block max-h-[250px] w-full object-contain",
   actions: "flex items-center gap-5 px-4 py-2.5 border-t border-border",
   actionBtn:

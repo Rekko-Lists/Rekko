@@ -31,8 +31,8 @@ const styles = {
   linkInput:   'flex-1 min-w-0 h-[28px] border border-border rounded-[5px] px-3 text-sm text-text-main bg-surface focus:outline-none',
   selectSmall: 'h-[28px] border border-border rounded-[5px] px-2 text-sm text-text-main bg-surface focus:outline-none capitalize',
   addLink:     'text-sm text-primary cursor-pointer hover:underline',
-  secRow:      'border border-border rounded-[5px] px-4 py-3 flex items-center justify-between text-sm text-text-main',
-  changeBtn:   'text-sm text-primary cursor-pointer hover:underline',
+  secRow:      'border border-border rounded-[5px] px-4 py-3 flex items-center justify-between gap-3 text-sm text-text-main',
+  changeBtn:   'shrink-0 text-sm text-primary cursor-pointer hover:underline',
   avatarCol:   'flex flex-col items-center gap-3 lg:items-center',
   avatarCirc:  'w-[140px] h-[140px] rounded-full bg-border-light overflow-hidden md:w-[174px] md:h-[174px]',
   editBtn:     'flex items-center gap-1 text-sm cursor-pointer text-text-secondary hover:text-primary transition-colors border border-border rounded-[5px] px-3 py-1',
@@ -340,7 +340,7 @@ export default function Settings() {
               {/* Email */}
               <div className="flex flex-col gap-1">
                 <div className={styles.secRow}>
-                  <span>Email — <span className="text-text-muted">{user?.email}</span></span>
+                  <span className="min-w-0 break-all">Email — <span className="text-text-muted">{user?.email}</span></span>
                   <button className={styles.changeBtn} onClick={() => { setEmailOpen(v => !v); setEmailMsg(null); }}>
                     Change
                   </button>

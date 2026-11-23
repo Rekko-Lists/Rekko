@@ -169,7 +169,7 @@ function StatBadge({ count, label, countClass }: { count: number; label: string;
 
 export default function List() {
   const user = useAuthStore((s) => s.user);
-  const { entries, loading, error, refresh, updateState, updateRating, deleteEntry } = useUserList();
+  const { entries, loading, error, refresh, updateState, updateRating, deleteEntry, deleteEntryRating } = useUserList();
 
   const [activeTab, setActiveTab] = useState<TabFilter>('all');
   const [viewMode,  setViewMode]  = useState<ViewMode>('cards');
@@ -350,9 +350,10 @@ export default function List() {
           onUpdateRating={async (malId, rating) => {
             await updateRating(malId, rating);
           }}
-          onDelete={async (malId, hasRating) => {
-            await deleteEntry(malId, hasRating);
+          onDelete={async (malId) => {
+            await deleteEntry(malId);
           }}
+          onDeleteRating={deleteEntryRating}
         />
       )}
     </div>
