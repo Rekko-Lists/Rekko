@@ -18,10 +18,13 @@ test('episode total cannot wrap or shrink inside its pill', async () => {
   assert.match(episode, /pillTotal:.*whitespace-nowrap/);
 });
 
-test('episode save button participates in wrapping layout rather than overlapping the rating', async () => {
+test('episode and rating use one row with an always visible save button', async () => {
   const episode = await source('anime-detail/EpisodeRatingInputs.tsx');
-  assert.match(episode, /wrap:.*flex-wrap/);
+  assert.match(episode, /wrap:.*flex-nowrap/);
   assert.doesNotMatch(episode, /saveBtn:.*absolute/);
+  assert.doesNotMatch(episode, /\{hasEpisodeChanges &&/);
+  assert.match(episode, /localRating/);
+  assert.match(episode, /role="alert"/);
 });
 
 test('recommendations render each post once and stop at the ends', async () => {

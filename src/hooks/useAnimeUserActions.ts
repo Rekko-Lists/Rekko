@@ -120,20 +120,19 @@ export function useAnimeUserActions(anime: Anime | null) {
   const setRating = useCallback(
     async (rating: number) => {
       if (!anime || !isAuthenticated) return;
-      const prevRating = state.rating;
-      setState((prev) => ({ ...prev, rating, error: null }));
       try {
         if (rating === 0) {
           await apiRemoveRating(anime.malId);
         } else {
           await apiSetRating(anime.malId, rating);
         }
+        setState((prev) => ({ ...prev, rating, error: null }));
       } catch (err) {
         setState((prev) => ({
           ...prev,
-          rating: prevRating,
           error: extractApiError(err),
         }));
+        throw err;
       }
     },
     [anime, isAuthenticated, state.rating],
@@ -142,16 +141,15 @@ export function useAnimeUserActions(anime: Anime | null) {
   const setEpisodeProgress = useCallback(
     async (episodes: number) => {
       if (!anime || !isAuthenticated) return;
-      const prevEpisodes = state.episodeProgress;
-      setState((prev) => ({ ...prev, episodeProgress: episodes, error: null }));
       try {
         await apiSetEpisodeProgress(anime.malId, episodes, state.watchState ?? undefined);
+        setState((prev) => ({ ...prev, episodeProgress: episodes, error: null }));
       } catch (err) {
         setState((prev) => ({
           ...prev,
-          episodeProgress: prevEpisodes,
           error: extractApiError(err),
         }));
+        throw err;
       }
     },
     [anime, isAuthenticated, state.episodeProgress, state.watchState],

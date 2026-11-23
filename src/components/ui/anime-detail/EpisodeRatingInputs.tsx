@@ -5,20 +5,20 @@ interface Props {
   totalEpisodes: number;
   episodeProgress: number;
   rating: number;
-  onEpisodesChange: (n: number) => void;
-  onRatingChange: (n: number) => void;
+  onEpisodesChange: (n: number) => Promise<void>;
+  onRatingChange: (n: number) => Promise<void>;
   disabled?: boolean;
 }
 
 const styles = {
-  wrap:        'w-full max-w-[260px] mx-auto flex flex-wrap justify-center items-center gap-2 font-gabarito',
-  pill:        'flex shrink-0 items-center gap-1 h-[22px] whitespace-nowrap bg-white border border-border rounded-[5px] px-2 text-[12px] text-text-main',
+  wrap:        'w-full mx-auto flex flex-nowrap items-center gap-1 font-gabarito',
+  pill:        'flex shrink-0 items-center gap-1 h-[28px] whitespace-nowrap bg-white border border-border rounded-[5px] px-1 text-[12px] text-text-main',
   pillLabel:   'text-text-muted text-[11px]',
-  pillInput:   'w-[28px] text-primary text-[12px] font-semibold bg-transparent text-center focus:outline-none disabled:cursor-not-allowed',
+  pillInput:   'w-[24px] text-primary text-[12px] font-semibold bg-transparent text-center focus:outline-none disabled:cursor-not-allowed',
   pillTotal:   'whitespace-nowrap text-text-main text-[12px]',
-  saveBtn:     'h-[22px] px-2 rounded-[5px] bg-primary text-white text-[11px] font-semibold hover:bg-primary-dark transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-  ratingPill:  'flex items-center gap-1 h-[22px] bg-white border border-border rounded-[5px] px-2 text-[12px] text-text-main relative',
-  ratingSel:   'appearance-none bg-transparent text-[12px] text-text-main pr-3 focus:outline-none cursor-pointer disabled:cursor-not-allowed',
+  saveBtn:     'shrink-0 h-[28px] px-2 rounded-[5px] bg-primary text-white text-[11px] font-semibold hover:bg-primary-dark transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+  ratingPill:  'flex flex-1 min-w-0 items-center gap-1 h-[28px] bg-white border border-border rounded-[5px] px-1 text-[12px] text-text-main relative',
+  ratingSel:   'w-full min-w-0 appearance-none bg-transparent text-[12px] text-text-main pr-2 focus:outline-none cursor-pointer disabled:cursor-not-allowed',
 };
 
 export default function EpisodeRatingInputs({
@@ -30,10 +30,17 @@ export default function EpisodeRatingInputs({
   disabled,
 }: Props) {
   const [localEpisodes, setLocalEpisodes] = useState<string>(String(episodeProgress || 0));
+  const [localRating, setLocalRating] = useState(rating);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     setLocalEpisodes(String(episodeProgress || 0));
   }, [episodeProgress]);
+
+  useEffect(() => {
+    setLocalRating(rating);
+  }, [rating]);
 
   const parsedEpisodes = parseInt(localEpisodes, 10);
   const clampedEpisodes = Number.isFinite(parsedEpisodes) && parsedEpisodes >= 0
@@ -41,19 +48,26 @@ export default function EpisodeRatingInputs({
       ? Math.min(parsedEpisodes, totalEpisodes)
       : parsedEpisodes
     : episodeProgress;
-  const hasEpisodeChanges = !disabled && clampedEpisodes !== episodeProgress;
+  const validEpisodes = Number.isInteger(parsedEpisodes) && parsedEpisodes >= 0;
+  const hasChanges = clampedEpisodes !== episodeProgress || localRating !== rating;
 
-  const commitEpisodes = () => {
-    if (!Number.isFinite(parsedEpisodes) || parsedEpisodes < 0) {
-      setLocalEpisodes(String(episodeProgress || 0));
-      return;
+  const commitChanges = async () => {
+    if (disabled || saving || !validEpisodes || !hasChanges) return;
+    setSaving(true);
+    setError('');
+    try {
+      if (clampedEpisodes !== episodeProgress) await onEpisodesChange(clampedEpisodes);
+      if (localRating !== rating) await onRatingChange(localRating);
+      setLocalEpisodes(String(clampedEpisodes));
+    } catch {
+      setError('Could not save changes. Please try again.');
+    } finally {
+      setSaving(false);
     }
-    const clamped = clampedEpisodes;
-    if (clamped !== episodeProgress) onEpisodesChange(clamped);
-    setLocalEpisodes(String(clamped));
   };
 
   return (
+    <div>
     <div className={styles.wrap}>
       <label className={styles.pill}>
         <span className={styles.pillLabel}>Ep.</span>
@@ -64,34 +78,23 @@ export default function EpisodeRatingInputs({
           value={localEpisodes}
           onChange={(e) => setLocalEpisodes(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') commitEpisodes();
+            if (e.key === 'Enter') void commitChanges();
           }}
           className={styles.pillInput}
-          disabled={disabled}
+          disabled={disabled || saving}
         />
         <span className={styles.pillTotal}>/ {totalEpisodes > 0 ? totalEpisodes : '?'}</span>
       </label>
-      {hasEpisodeChanges && (
-        <button
-          type="button"
-          className={styles.saveBtn}
-          onClick={commitEpisodes}
-          disabled={disabled}
-        >
-          Save
-        </button>
-      )}
-
       <label className={styles.ratingPill}>
         <Star size={12} fill="#FF9E00" className="text-primary" />
         <select
-          value={rating || ''}
+          value={localRating || ''}
           onChange={(e) => {
             const n = Number(e.target.value);
-            onRatingChange(n);
+            setLocalRating(n);
           }}
           className={styles.ratingSel}
-          disabled={disabled}
+          disabled={disabled || saving}
         >
           <option value="" disabled>–</option>
           <option value="0">✕ Remove</option>
@@ -101,6 +104,12 @@ export default function EpisodeRatingInputs({
         </select>
         <ChevronDown size={12} className="text-text-muted -ml-2 pointer-events-none" />
       </label>
+      <button type="button" className={styles.saveBtn} onClick={commitChanges}
+        disabled={disabled || saving || !validEpisodes || !hasChanges}>
+        {saving ? 'Saving' : 'Save'}
+      </button>
+    </div>
+    {error && <p role="alert" className="text-status-red text-xs mt-1">{error}</p>}
     </div>
   );
 }
