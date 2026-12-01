@@ -267,7 +267,7 @@ export default function Profile() {
       {/* Background change button (own profile only) */}
       {isOwnProfile && (
         <button
-          className="absolute top-3 right-14 md:right-[calc((100%-760px)/2+56px)] lg:right-4 z-10 flex items-center gap-1.5 text-xs bg-black/40 hover:bg-black/60 text-white rounded-[5px] px-2.5 py-1.5 transition-colors"
+          className="absolute top-3 right-14 md:right-[calc((100%-760px)/2+56px)] xl:right-[6%] z-10 flex items-center gap-1.5 text-xs bg-black/40 hover:bg-black/60 text-white rounded-[5px] px-2.5 py-1.5 transition-colors"
           onClick={() => setUploadModal('background')}
         >
           <Image size={13} /> Background

@@ -15,7 +15,7 @@ const PLATFORMS = ['twitter', 'instagram', 'github', 'youtube', 'twitch', 'linke
 
 const styles = {
   // Movil: sidebar pasa a ser una barra horizontal superior; avatar baja al final
-  page:        'flex flex-col font-gabarito min-h-full md:flex-row',
+  page:        'flex flex-col font-gabarito min-h-full md:flex-row lg:ml-[6%] lg:mr-[6%]',
   sidebar:     'w-full flex-shrink-0 border-b-[1.5px] border-border py-3 px-4 flex flex-row gap-5 overflow-x-auto md:w-[230px] md:flex-col md:gap-4 md:border-b-0 md:border-r-[1.5px] md:py-8 md:px-6',
   sideItem:    'flex flex-shrink-0 items-center gap-2 text-sm cursor-pointer text-text-secondary hover:text-text-main transition-colors whitespace-nowrap',
   sideActive:  'flex flex-shrink-0 items-center gap-2 text-sm cursor-pointer text-text-main font-semibold whitespace-nowrap',

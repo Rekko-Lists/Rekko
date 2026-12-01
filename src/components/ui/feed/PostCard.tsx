@@ -50,6 +50,7 @@ export default function PostCard({
   const currentUser = useAuthStore((s) => s.user);
   const [menuOpen, setMenuOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const isOwner = Boolean(currentUser && post.user === currentUser.username);
@@ -70,10 +71,17 @@ export default function PostCard({
     const url = `${window.location.origin}/post/${post.id}`;
     try {
       await navigator.clipboard.writeText(url);
+      setCopied(true);
     } catch {
       window.prompt("Copy post link", url);
     }
   };
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -197,6 +205,7 @@ export default function PostCard({
         >
           <Share2 size={15} />
         </button>
+        {copied && <span role="status" className="text-xs text-text-secondary">Copied</span>}
       </div>
       {imageOpen && post.userImage && (
         <button

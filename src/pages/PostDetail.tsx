@@ -119,6 +119,13 @@ export default function PostDetail() {
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [showBackTop, setShowBackTop] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
   const [news, setNews] = useState<AnimeNewsItem[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
   const [activeReplyId, setActiveReplyId] = useState<number | null>(null);
@@ -378,6 +385,7 @@ export default function PostDetail() {
     const url = `${window.location.origin}/post/${postId}`;
     try {
       await navigator.clipboard.writeText(url);
+      setCopied(true);
     } catch {
       window.prompt("Copy post link", url);
     }
@@ -452,6 +460,7 @@ export default function PostDetail() {
             onDelete={handlePostDelete}
             onAnimeClick={(anime) => navigate(`/animes/${anime.id}`)}
           />
+          {copied && <span role="status" className="text-xs text-text-secondary">Copied</span>}
 
           <CommentComposer
             currentUser={currentUser}

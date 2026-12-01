@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { computeSeasonOptions, type SeasonOption } from '@/lib/seasonUtils';
 
 export interface AdvancedFilterValues {
@@ -34,7 +34,7 @@ const styles = {
   header:   'flex items-center justify-between mb-4',
   title:    'font-semibold text-sm',
   section:  'mb-3',
-  sectionHd:'flex items-center justify-between cursor-pointer py-0.5 select-none',
+  sectionHd:'flex w-full items-center justify-between cursor-pointer py-2 select-none hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
   sectionLb:'text-xs font-semibold text-text-secondary',
   body:     'overflow-hidden transition-all duration-200',
   radio:    'flex items-center gap-1.5 text-xs cursor-pointer',
@@ -51,8 +51,9 @@ import { useState } from 'react';
 
 function SectionHeader({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
   return (
-    <button className={styles.sectionHd} onClick={onToggle}>
-      <span className={styles.sectionLb}>{label} {open ? '−' : '+'}</span>
+    <button type="button" className={styles.sectionHd} onClick={onToggle} aria-expanded={open}>
+      <span className={styles.sectionLb}>{label}</span>
+      <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${open ? 'rotate-180' : ''}`} />
     </button>
   );
 }
@@ -126,7 +127,7 @@ function DualRangeSlider({
 export default function AdvancedFilterPanel({
   availableGenres, seasonOptions, values, onValuesChange, onApply, onClose,
 }: AdvancedFilterPanelProps) {
-  const [open, setOpen] = useState({ genre: true, episodes: true, rating: true, type: true, season: true });
+  const [open, setOpen] = useState({ genre: false, episodes: false, rating: false, type: false, season: false });
   const [showAllGenres, setShowAllGenres] = useState(false);
 
   const resolvedSeasonOptions = seasonOptions ?? computeSeasonOptions();
@@ -156,7 +157,7 @@ export default function AdvancedFilterPanel({
       {/* Genre */}
       <div className={styles.section}>
         <SectionHeader label="Genre" open={open.genre} onToggle={() => toggle('genre')} />
-        <div className={styles.body} style={{ maxHeight: open.genre ? (showAllGenres ? '1600px' : '320px') : '0px', overflowY: showAllGenres ? 'auto' : 'hidden' }}>
+        <div hidden={!open.genre} className={styles.body} style={{ maxHeight: open.genre ? (showAllGenres ? '1600px' : '320px') : '0px', overflowY: showAllGenres ? 'auto' : 'hidden' }}>
           <div className={styles.genreGrid}>
             {visibleGenres.map(g => (
               <GenreRadio key={g.value} label={g.label}
@@ -175,7 +176,7 @@ export default function AdvancedFilterPanel({
       {/* Episodes */}
       <div className={styles.section}>
         <SectionHeader label="Episodes" open={open.episodes} onToggle={() => toggle('episodes')} />
-        <div className={styles.body} style={{ maxHeight: open.episodes ? '80px' : '0px', overflow: 'hidden' }}>
+        <div hidden={!open.episodes} className={styles.body} style={{ maxHeight: open.episodes ? '80px' : '0px', overflow: 'hidden' }}>
           <div className="flex items-center gap-2 mt-1.5">
             <input type="number" placeholder="Min" className={styles.numInput}
               value={values.episodesMin ?? ''}
@@ -191,7 +192,7 @@ export default function AdvancedFilterPanel({
       {/* Rating */}
       <div className={styles.section}>
         <SectionHeader label="Rating" open={open.rating} onToggle={() => toggle('rating')} />
-        <div className={styles.body} style={{ maxHeight: open.rating ? '80px' : '0px', overflow: 'hidden' }}>
+        <div hidden={!open.rating} className={styles.body} style={{ maxHeight: open.rating ? '80px' : '0px', overflow: 'hidden' }}>
           <DualRangeSlider min={0} max={10}
             valueMin={values.ratingMin} valueMax={values.ratingMax}
             onChangeMin={v => set({ ratingMin: v })}
@@ -202,7 +203,7 @@ export default function AdvancedFilterPanel({
       {/* Type */}
       <div className={styles.section}>
         <SectionHeader label="Type" open={open.type} onToggle={() => toggle('type')} />
-        <div className={styles.body} style={{ maxHeight: open.type ? '120px' : '0px', overflow: 'hidden' }}>
+        <div hidden={!open.type} className={styles.body} style={{ maxHeight: open.type ? '120px' : '0px', overflow: 'hidden' }}>
           <div className={styles.genreGrid} style={{ marginTop: '6px' }}>
             {TYPES.map(t => (
               <GenreRadio key={t} label={t}
@@ -216,7 +217,7 @@ export default function AdvancedFilterPanel({
       {/* Season */}
       <div className={styles.section}>
         <SectionHeader label="Season" open={open.season} onToggle={() => toggle('season')} />
-        <div className={styles.body} style={{ maxHeight: open.season ? '60px' : '0px', overflow: 'hidden' }}>
+        <div hidden={!open.season} className={styles.body} style={{ maxHeight: open.season ? '60px' : '0px', overflow: 'hidden' }}>
           <select className={styles.select}
             value={values.seasonKey ?? ''}
             onChange={e => set({ seasonKey: e.target.value || undefined })}>
