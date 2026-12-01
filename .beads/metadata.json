@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "Rekko",
+  "project_id": "48c17931-63c8-4c5c-9087-c8313ccfbddf"
+}
