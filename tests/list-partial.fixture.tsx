@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import '../src/index.css';
 import { createRoot } from 'react-dom/client';
 import ListEditModal from '../src/components/ui/list/ListEditModal';
 import type { UserListEntry } from '../src/hooks/useUserList';

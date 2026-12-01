@@ -49,10 +49,10 @@ export default function Login() {
         setLoading(true);
         const { accessToken, refreshToken } = await authService.loginWithGoogle(tokenId);
         const fullUser = await authService.getMe(accessToken);
-        login(fullUser, accessToken, refreshToken, remember);
+        login(fullUser, accessToken, refreshToken, true);
         navigate('/feed');
       } catch (err: unknown) {
-        logger.error('Google redirect result error', err);
+        logger.error('Google redirect result error');
         setError(extractApiError(err, 'Google sign-in failed. Please try again.'));
       } finally {
         setLoading(false);
@@ -86,7 +86,7 @@ export default function Login() {
       logger.info('Google OAuth: Firebase token obtained via popup');
       const { accessToken, refreshToken } = await authService.loginWithGoogle(tokenId);
       const fullUser = await authService.getMe(accessToken);
-      login(fullUser, accessToken, refreshToken, remember);
+      login(fullUser, accessToken, refreshToken, true);
       navigate('/feed');
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
@@ -99,7 +99,7 @@ export default function Login() {
         await signInWithGoogleRedirect(); // navigates away; result handled on return
         return;
       }
-      logger.error('Google OAuth popup error', err);
+      logger.error('Google OAuth popup error');
       setError(extractApiError(err, 'Google sign-in failed. Please try again.'));
       setLoading(false);
     }

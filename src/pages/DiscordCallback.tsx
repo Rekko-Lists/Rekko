@@ -26,7 +26,7 @@ export default function DiscordCallback() {
       try {
         const { accessToken, refreshToken } = await authService.loginWithDiscord(code!);
         const fullUser = await authService.getMe(accessToken);
-        login(fullUser, accessToken, refreshToken, false);
+        login(fullUser, accessToken, refreshToken, true);
         navigate('/feed');
       } catch {
         navigate('/login');

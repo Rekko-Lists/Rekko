@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, Star, Trash2, Check } from 'lucide-react';
 import type { UserListEntry, ListState } from '@/hooks/useUserList';
 import type { WatchState } from '@/types/anime';
@@ -30,18 +30,19 @@ const styles = {
   stateBtnBase:  'text-xs font-medium px-3 py-1.5 rounded-full border transition-all',
   stateBtnIdle:  'border-border text-text-secondary hover:border-primary hover:text-primary',
   checkIcon:     'inline mr-1',
-  episodeRow:    'flex items-center gap-3',
-  episodeInput:  'w-20 h-9 text-center text-sm font-semibold border border-border rounded-[6px] focus:outline-none focus:border-primary bg-app-bg',
-  episodeMeter:  'flex-1 space-y-1',
+  episodeRow:    'flex flex-wrap items-center gap-3',
+  episodeInput:  'w-16 h-11 text-center text-sm font-semibold border border-border rounded-[6px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary bg-app-bg [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
+  episodeButton: 'w-11 h-11 shrink-0 select-none touch-manipulation flex items-center justify-center rounded-[6px] border border-border text-text-main hover:border-primary disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
+  episodeMeter:  'flex-1 min-w-[60px] space-y-1',
   episodeBar:    'h-[5px] rounded-full bg-border overflow-hidden',
   episodeFill:   'h-full bg-primary rounded-full transition-all',
   episodeCount:  'text-[11px] text-text-secondary text-right',
-  starsRow:      'flex flex-wrap items-center gap-1',
-  starClearBtn:  'text-xs px-2 py-1 rounded border transition-all',
+  starsRow:      'grid grid-cols-5 w-fit',
+  starClearBtn:  'text-xs min-h-11 px-3 rounded border transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
   starClearActive:'border-primary text-primary bg-primary/10',
   starClearIdle: 'border-border text-text-secondary hover:border-primary',
-  starBtn:       'group/star relative w-11 h-11 flex items-center justify-center',
-  starCount:     'text-sm font-semibold text-text-main ml-1',
+  starBtn:       'group/star relative w-11 h-11 flex items-center justify-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary',
+  starCount:     'text-sm font-semibold text-text-main',
   footer:        'flex flex-wrap gap-3 items-center justify-between p-4 border-t border-border-light bg-app-bg',
   deleteConfirm: 'flex flex-wrap items-center gap-2',
   deleteWarn:    'text-xs text-status-red',
@@ -71,6 +72,42 @@ export default function ListEditModal({ entry, onClose, onUpdateState, onUpdateR
   const [error, setError] = useState('');
   const [savedWatch, setSavedWatch] = useState({ state: entry.state, episodes: entry.numEpisodesWatched });
   const [savedRating, setSavedRating] = useState<number | null>(entry.userRate);
+  const repeatTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const repeated = useRef(false);
+
+  function stopRepeat() {
+    if (repeatTimer.current !== null) clearTimeout(repeatTimer.current);
+    repeatTimer.current = null;
+  }
+
+  useEffect(() => {
+    window.addEventListener('blur', stopRepeat);
+    return () => {
+      window.removeEventListener('blur', stopRepeat);
+      stopRepeat();
+    };
+  }, []);
+
+  function changeEpisodes(delta: number) {
+    setEpisodes(value => Math.min(entry.numEpisodesTotal, Math.max(0, value + delta)));
+  }
+
+  function startRepeat(event: React.PointerEvent<HTMLButtonElement>, delta: number) {
+    if (!event.isPrimary || event.button !== 0) return;
+    stopRepeat();
+    repeated.current = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const repeat = () => {
+      repeated.current = true;
+      changeEpisodes(delta);
+      repeatTimer.current = setTimeout(repeat, 100);
+    };
+    repeatTimer.current = setTimeout(repeat, 450);
+  }
+
+  useEffect(() => {
+    if (episodes <= 0 || episodes >= entry.numEpisodesTotal) stopRepeat();
+  }, [episodes, entry.numEpisodesTotal]);
 
   const episodePct = entry.numEpisodesTotal > 0
     ? (episodes / entry.numEpisodesTotal) * 100
@@ -159,7 +196,9 @@ export default function ListEditModal({ entry, onClose, onUpdateState, onUpdateR
             <div>
               <label htmlFor="list-episodes" className={styles.sectionLabel}>Episodes watched</label>
               <div className={styles.episodeRow}>
-                <input
+                <div className="flex items-center gap-1">
+                  <button type="button" aria-label="Decrease episodes watched" disabled={episodes <= 0} onPointerDown={e => startRepeat(e, -1)} onPointerUp={stopRepeat} onPointerCancel={stopRepeat} onLostPointerCapture={stopRepeat} onBlur={stopRepeat} onClick={e => { if (e.detail === 0 || !repeated.current) changeEpisodes(-1); }} className={styles.episodeButton}>−</button>
+                  <input
                   type="number"
                   id="list-episodes"
                   min={0}
@@ -169,7 +208,9 @@ export default function ListEditModal({ entry, onClose, onUpdateState, onUpdateR
                     setEpisodes(Math.min(entry.numEpisodesTotal, Math.max(0, parseInt(e.target.value) || 0)))
                   }
                   className={styles.episodeInput}
-                />
+                  />
+                  <button type="button" aria-label="Increase episodes watched" disabled={episodes >= entry.numEpisodesTotal} onPointerDown={e => startRepeat(e, 1)} onPointerUp={stopRepeat} onPointerCancel={stopRepeat} onLostPointerCapture={stopRepeat} onBlur={stopRepeat} onClick={e => { if (e.detail === 0 || !repeated.current) changeEpisodes(1); }} className={styles.episodeButton}>+</button>
+                </div>
                 <div className={styles.episodeMeter}>
                   <div className={styles.episodeBar}>
                     <div className={styles.episodeFill} style={{ width: `${episodePct}%` }} />
@@ -182,15 +223,8 @@ export default function ListEditModal({ entry, onClose, onUpdateState, onUpdateR
 
           <div>
             <label className={styles.sectionLabel}>Your rating</label>
-            <div className={styles.starsRow}>
-              <button
-                onClick={() => setRating(0)}
-                aria-label="Clear rating"
-                aria-pressed={rating === 0}
-                className={`${styles.starClearBtn} ${rating === 0 ? styles.starClearActive : styles.starClearIdle}`}
-              >
-                —
-              </button>
+            <div className="flex flex-wrap items-center gap-x-3">
+            <div className={styles.starsRow} role="group" aria-label="Your rating">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
                 <button key={n} onClick={() => setRating(n)} aria-label={`Rate ${n} out of 10`} aria-pressed={rating === n} className={styles.starBtn}>
                   <Star
@@ -200,7 +234,17 @@ export default function ListEditModal({ entry, onClose, onUpdateState, onUpdateR
                   />
                 </button>
               ))}
-              {rating > 0 && <span className={styles.starCount}>{rating}/10</span>}
+            </div>
+            <div className="flex flex-col items-end gap-2 ml-auto">
+              <span className={styles.starCount} aria-live="polite">{rating > 0 ? `${rating}/10` : 'Not rated'}</span>
+              <button
+                onClick={() => setRating(0)}
+                aria-label="Clear rating"
+                className={`${styles.starClearBtn} ${rating === 0 ? styles.starClearActive : styles.starClearIdle}`}
+              >
+                Clear rating
+              </button>
+            </div>
             </div>
           </div>
         </div>

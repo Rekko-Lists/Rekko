@@ -67,7 +67,6 @@ export default function Register() {
     let tokenId: string;
     try {
       tokenId = await signInWithGoogle();
-      console.log('[Google OAuth] Firebase tokenId (first 40 chars):', tokenId.slice(0, 40));
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
@@ -75,16 +74,13 @@ export default function Register() {
       return;
     }
     try {
-      console.log('[Google OAuth] Sending POST /oauth/google with tokenId...');
       const { accessToken, refreshToken } = await authService.loginWithGoogle(tokenId);
-      console.log('[Google OAuth] Backend response OK:', { accessToken: accessToken.slice(0, 40), refreshToken: refreshToken.slice(0, 20) });
 
       const user = await authService.getMe(accessToken);
 
-      login(user, accessToken, refreshToken, false);
+      login(user, accessToken, refreshToken, true);
       navigate('/feed');
     } catch (err: unknown) {
-      console.error('[Google OAuth] Error caught:', err);
       const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
       setError(msg ?? 'Backend OAuth failed. Please try again.');
     }

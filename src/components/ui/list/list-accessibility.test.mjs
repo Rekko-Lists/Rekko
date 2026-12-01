@@ -35,6 +35,22 @@ test('editor identifies dialog and every rating including clear', async () => {
   assert.match(html, /aria-label="Clear rating"/);
 });
 
+test('rating has a five-column touch grid and visible current or empty score', async () => {
+  const Editor = await load('/src/components/ui/list/ListEditModal.tsx');
+  const render = (userRate) => renderToStaticMarkup(React.createElement(Editor, {
+    entry: { ...entry, userRate }, onClose: noop, onDelete: noop,
+    onDeleteRating: noop, onUpdateRating: noop, onUpdateState: noop,
+  }));
+  const html = render(4);
+  assert.match(html, /class="[^"]*grid[^"]*grid-cols-5[^"]*"/);
+  assert.equal((html.match(/aria-label="Rate \d+ out of 10"/g) || []).length, 10);
+  assert.match(html, /aria-label="Rate 4 out of 10" aria-pressed="true"/);
+  assert.match(html, /w-11 h-11/);
+  assert.match(html, />4\/10</);
+  assert.match(html, />Clear rating</);
+  assert.match(render(null), />Not rated</);
+});
+
 test('add and import identify their dialogs', async () => {
   const Add = await load('/src/components/ui/list/AddAnimeModal.tsx');
   const Import = await load('/src/components/ui/import/ImportModal.tsx');

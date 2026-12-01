@@ -267,7 +267,7 @@ export default function Profile() {
       {/* Background change button (own profile only) */}
       {isOwnProfile && (
         <button
-          className="absolute top-3 right-4 z-10 flex items-center gap-1.5 text-xs bg-black/40 hover:bg-black/60 text-white rounded-[5px] px-2.5 py-1.5 transition-colors"
+          className="absolute top-3 right-14 md:right-[calc((100%-760px)/2+56px)] lg:right-4 z-10 flex items-center gap-1.5 text-xs bg-black/40 hover:bg-black/60 text-white rounded-[5px] px-2.5 py-1.5 transition-colors"
           onClick={() => setUploadModal('background')}
         >
           <Image size={13} /> Background
@@ -291,6 +291,7 @@ export default function Profile() {
           )}
           {isOwnProfile && (
             <button
+              aria-label="Edit banner"
               className="absolute top-3 right-3 w-8 h-8 bg-surface/80 rounded-full flex items-center justify-center hover:bg-surface transition-colors"
               onClick={() => setUploadModal('banner')}
             >

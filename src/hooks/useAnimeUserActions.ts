@@ -19,7 +19,6 @@ interface UserActionsState {
   episodeProgress: number;
   rating: number;
   inListCount: number;
-  isAuthenticated: boolean;
   error: string | null;
 }
 
@@ -33,7 +32,6 @@ export function useAnimeUserActions(anime: Anime | null) {
     episodeProgress: 0,
     rating: 0,
     inListCount: 0,
-    isAuthenticated,
     error: null,
   });
 
@@ -47,7 +45,6 @@ export function useAnimeUserActions(anime: Anime | null) {
       episodeProgress: anime.userEpisodeProgress ?? 0,
       rating: anime.userRating ?? 0,
       inListCount: anime.inListCount ?? 0,
-      isAuthenticated,
       error: null,
     });
   }, [anime, isAuthenticated]);
@@ -165,6 +162,7 @@ export function useAnimeUserActions(anime: Anime | null) {
 
   return {
     ...state,
+    isAuthenticated,
     members: Math.max(0, (anime?.members ?? 0) + membersDelta),
     toggleLike,
     setWatchState,
