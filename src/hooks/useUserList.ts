@@ -131,9 +131,33 @@ export function useUserList() {
     );
   }, []);
 
-  const deleteEntry = useCallback(async (malId: number, hasRating: boolean) => {
-    await removeFromList(malId);
-    if (hasRating) await removeRating(malId);
+  const deleteEntryRating = useCallback(async (malId: number) => {
+    try {
+      await removeRating(malId);
+    } catch (err) {
+      const response = axios.isAxiosError(err) ? err.response : undefined;
+      const apiError = response?.data?.error;
+      if (response?.status !== 404 || apiError?.code !== 'NOT_FOUND' ||
+          apiError?.context?.resource !== `Rating for anime MAL ID ${malId} not found.`) {
+        throw err;
+      }
+    }
+    setEntries((prev) =>
+      prev.map((e) => e.malId === malId ? { ...e, userRate: null } : e),
+    );
+  }, []);
+
+  const deleteEntry = useCallback(async (malId: number) => {
+    try {
+      await removeFromList(malId);
+    } catch (err) {
+      const response = axios.isAxiosError(err) ? err.response : undefined;
+      const apiError = response?.data?.error;
+      if (response?.status !== 404 || apiError?.code !== 'NOT_FOUND' ||
+          apiError?.context?.resource !== `Watch progress for anime MAL ID ${malId} not found.`) {
+        throw err;
+      }
+    }
     setEntries((prev) => prev.filter((e) => e.malId !== malId));
   }, []);
 
@@ -146,5 +170,6 @@ export function useUserList() {
     updateEpisodes,
     updateRating,
     deleteEntry,
+    deleteEntryRating,
   };
 }

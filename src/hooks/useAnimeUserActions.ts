@@ -19,7 +19,6 @@ interface UserActionsState {
   episodeProgress: number;
   rating: number;
   inListCount: number;
-  isAuthenticated: boolean;
   error: string | null;
 }
 
@@ -33,7 +32,6 @@ export function useAnimeUserActions(anime: Anime | null) {
     episodeProgress: 0,
     rating: 0,
     inListCount: 0,
-    isAuthenticated,
     error: null,
   });
 
@@ -47,7 +45,6 @@ export function useAnimeUserActions(anime: Anime | null) {
       episodeProgress: anime.userEpisodeProgress ?? 0,
       rating: anime.userRating ?? 0,
       inListCount: anime.inListCount ?? 0,
-      isAuthenticated,
       error: null,
     });
   }, [anime, isAuthenticated]);
@@ -120,20 +117,19 @@ export function useAnimeUserActions(anime: Anime | null) {
   const setRating = useCallback(
     async (rating: number) => {
       if (!anime || !isAuthenticated) return;
-      const prevRating = state.rating;
-      setState((prev) => ({ ...prev, rating, error: null }));
       try {
         if (rating === 0) {
           await apiRemoveRating(anime.malId);
         } else {
           await apiSetRating(anime.malId, rating);
         }
+        setState((prev) => ({ ...prev, rating, error: null }));
       } catch (err) {
         setState((prev) => ({
           ...prev,
-          rating: prevRating,
           error: extractApiError(err),
         }));
+        throw err;
       }
     },
     [anime, isAuthenticated, state.rating],
@@ -142,16 +138,15 @@ export function useAnimeUserActions(anime: Anime | null) {
   const setEpisodeProgress = useCallback(
     async (episodes: number) => {
       if (!anime || !isAuthenticated) return;
-      const prevEpisodes = state.episodeProgress;
-      setState((prev) => ({ ...prev, episodeProgress: episodes, error: null }));
       try {
         await apiSetEpisodeProgress(anime.malId, episodes, state.watchState ?? undefined);
+        setState((prev) => ({ ...prev, episodeProgress: episodes, error: null }));
       } catch (err) {
         setState((prev) => ({
           ...prev,
-          episodeProgress: prevEpisodes,
           error: extractApiError(err),
         }));
+        throw err;
       }
     },
     [anime, isAuthenticated, state.episodeProgress, state.watchState],
@@ -167,6 +162,7 @@ export function useAnimeUserActions(anime: Anime | null) {
 
   return {
     ...state,
+    isAuthenticated,
     members: Math.max(0, (anime?.members ?? 0) + membersDelta),
     toggleLike,
     setWatchState,

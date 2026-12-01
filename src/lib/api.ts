@@ -53,8 +53,8 @@ api.interceptors.response.use(
       const newToken = await refreshing;
       original.headers.Authorization = `Bearer ${newToken}`;
       return api(original);
-    } catch (refreshErr) {
-      logger.error('Token refresh failed, logging out', refreshErr);
+    } catch {
+      logger.error('Token refresh failed, logging out');
       clearStoredRefreshToken();
       useAuthStore.getState().logout();
       window.location.href = '/login';

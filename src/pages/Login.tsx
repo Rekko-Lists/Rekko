@@ -14,7 +14,7 @@ const styles = {
   card:      'bg-surface w-full max-w-[400px] rounded-[10px] shadow-card px-6 py-8 flex flex-col gap-3 sm:px-12 sm:py-10',
   title:     'text-[32px] font-normal text-text-main text-center mb-0',
   successBanner: 'bg-status-green/10 border border-status-green rounded-[5px] px-3 py-2 text-xs text-status-green text-center',
-  input:     'w-full h-[42px] rounded-btn border border-border bg-[rgba(246,246,246,0.6)] shadow-input px-3 text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:border-text-secondary',
+  input:     'w-full h-[42px] rounded-btn border border-border bg-[rgba(246,246,246,0.6)] dark:bg-app-bg shadow-input px-3 text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:border-text-secondary',
   row:       'flex items-center justify-between text-xs',
   check:     'flex items-center gap-2 cursor-pointer text-text-secondary',
   forgot:    'text-primary text-xs cursor-pointer hover:underline',
@@ -49,10 +49,10 @@ export default function Login() {
         setLoading(true);
         const { accessToken, refreshToken } = await authService.loginWithGoogle(tokenId);
         const fullUser = await authService.getMe(accessToken);
-        login(fullUser, accessToken, refreshToken, remember);
+        login(fullUser, accessToken, refreshToken, true);
         navigate('/feed');
       } catch (err: unknown) {
-        logger.error('Google redirect result error', err);
+        logger.error('Google redirect result error');
         setError(extractApiError(err, 'Google sign-in failed. Please try again.'));
       } finally {
         setLoading(false);
@@ -86,7 +86,7 @@ export default function Login() {
       logger.info('Google OAuth: Firebase token obtained via popup');
       const { accessToken, refreshToken } = await authService.loginWithGoogle(tokenId);
       const fullUser = await authService.getMe(accessToken);
-      login(fullUser, accessToken, refreshToken, remember);
+      login(fullUser, accessToken, refreshToken, true);
       navigate('/feed');
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
@@ -99,7 +99,7 @@ export default function Login() {
         await signInWithGoogleRedirect(); // navigates away; result handled on return
         return;
       }
-      logger.error('Google OAuth popup error', err);
+      logger.error('Google OAuth popup error');
       setError(extractApiError(err, 'Google sign-in failed. Please try again.'));
       setLoading(false);
     }
@@ -128,7 +128,9 @@ export default function Login() {
           </div>
         )}
 
+        <label htmlFor="email" className="text-sm text-text-secondary -mb-2">Email</label>
         <input
+          id="email"
           className={styles.input}
           type="email"
           placeholder="Email"
@@ -136,7 +138,9 @@ export default function Login() {
           onChange={e => { setEmail(e.target.value); setError(''); }}
           autoComplete="email"
         />
+        <label htmlFor="password" className="text-sm text-text-secondary -mb-2">Password</label>
         <input
+          id="password"
           className={styles.input}
           type="password"
           placeholder="Password"

@@ -70,9 +70,9 @@ const styles = {
   tabCount:      'text-[10px] font-semibold px-1.5 py-0.5 rounded-full',
   tabCountActive:'bg-primary text-white',
   tabCountIdle:  'bg-border text-text-secondary',
-  modeSwitcher:  'flex items-center gap-0.5 bg-white border border-border rounded-[6px] p-0.5',
-  modeBtn:       'flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-medium transition-all text-text-secondary hover:text-text-main',
-  modeBtnActive: 'flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-all bg-[#212834] text-white',
+  modeSwitcher:  'flex items-center gap-0.5 bg-white dark:bg-app-bg border border-border rounded-[6px] p-0.5',
+  modeBtn:       'flex min-w-11 min-h-11 items-center justify-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-medium transition-all text-text-secondary hover:text-text-main',
+  modeBtnActive: 'flex min-w-11 min-h-11 items-center justify-center gap-1.5 px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-all bg-[#212834] text-white dark:bg-primary dark:text-[#212834]',
   modeBtnLabel:  'hidden sm:inline',
   errorWrap:     'flex flex-col items-center justify-center py-24 gap-3 text-center',
   errorIcon:     'text-status-red opacity-60',
@@ -83,23 +83,23 @@ const styles = {
   skGrid:        'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4',
   skCatalog:     'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4',
   skCard:        'rounded-card overflow-hidden bg-white shadow-card animate-pulse',
-  skPoster:      'aspect-[2/3] bg-gradient-to-br from-slate-200 to-slate-300',
+  skPoster:      'aspect-[2/3] bg-gradient-to-br from-slate-200 to-slate-300 dark:from-slate-700 dark:to-slate-800',
   skCardBody:    'p-2 space-y-1.5',
-  skLine1:       'h-2.5 bg-slate-200 rounded w-3/4',
-  skLine2:       'h-1.5 bg-slate-100 rounded w-full',
+  skLine1:       'h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-3/4',
+  skLine2:       'h-1.5 bg-slate-100 dark:bg-slate-800 rounded w-full',
   skCatItem:     'flex gap-0 bg-white rounded-card shadow-card overflow-hidden animate-pulse h-[120px]',
-  skCatCover:    'w-[90px] bg-slate-200 flex-shrink-0',
+  skCatCover:    'w-[90px] bg-slate-200 dark:bg-slate-700 flex-shrink-0',
   skCatBody:     'flex-1 p-3 space-y-2',
-  skCatLine1:    'h-3 bg-slate-200 rounded w-3/4',
-  skCatLine2:    'h-2 bg-slate-100 rounded w-1/3',
+  skCatLine1:    'h-3 bg-slate-200 dark:bg-slate-700 rounded w-3/4',
+  skCatLine2:    'h-2 bg-slate-100 dark:bg-slate-800 rounded w-1/3',
   skTableWrap:   'bg-white rounded-card shadow-card overflow-hidden',
   skRow:         'flex items-center gap-3 py-2 px-3 animate-pulse border-b border-border-light',
-  skThumb:       'w-[46px] h-[62px] rounded bg-slate-200 flex-shrink-0',
+  skThumb:       'w-[46px] h-[62px] rounded bg-slate-200 dark:bg-slate-700 flex-shrink-0',
   skRowBody:     'flex-1 space-y-2',
-  skRowLine1:    'h-3 bg-slate-200 rounded w-1/2',
-  skRowLine2:    'h-2 bg-slate-100 rounded w-1/3',
-  skRowRight1:   'h-3 bg-slate-200 rounded w-16 hidden sm:block',
-  skRowRight2:   'h-2 bg-slate-100 rounded w-20 hidden md:block',
+  skRowLine1:    'h-3 bg-slate-200 dark:bg-slate-700 rounded w-1/2',
+  skRowLine2:    'h-2 bg-slate-100 dark:bg-slate-800 rounded w-1/3',
+  skRowRight1:   'h-3 bg-slate-200 dark:bg-slate-700 rounded w-16 hidden sm:block',
+  skRowRight2:   'h-2 bg-slate-100 dark:bg-slate-800 rounded w-20 hidden md:block',
 };
 
 // ─── Skeleton ──────────────────────────────────────────────────────────────
@@ -169,7 +169,7 @@ function StatBadge({ count, label, countClass }: { count: number; label: string;
 
 export default function List() {
   const user = useAuthStore((s) => s.user);
-  const { entries, loading, error, refresh, updateState, updateRating, deleteEntry } = useUserList();
+  const { entries, loading, error, refresh, updateState, updateRating, deleteEntry, deleteEntryRating } = useUserList();
 
   const [activeTab, setActiveTab] = useState<TabFilter>('all');
   const [viewMode,  setViewMode]  = useState<ViewMode>('cards');
@@ -263,7 +263,8 @@ export default function List() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowImportModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-medium text-text-secondary border border-border hover:border-primary hover:text-primary transition-colors"
+            aria-label="Import list"
+            className="flex min-w-11 min-h-11 items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-medium text-text-secondary border border-border hover:border-primary hover:text-primary transition-colors"
           >
             <Download size={14} />
             <span className={styles.modeBtnLabel}>Import</span>
@@ -271,7 +272,8 @@ export default function List() {
 
           <button
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-semibold text-white bg-gradient-to-b from-grad-start to-grad-end hover:opacity-90 transition-opacity"
+            aria-label="Add anime"
+            className="flex min-w-11 min-h-11 items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-semibold text-white bg-gradient-to-b from-grad-start to-grad-end hover:opacity-90 transition-opacity"
           >
             <Plus size={14} />
             <span className={styles.modeBtnLabel}>Add anime</span>
@@ -282,6 +284,8 @@ export default function List() {
               <button
                 key={id}
                 title={label}
+                aria-label={label}
+                aria-pressed={viewMode === id}
                 onClick={() => setViewMode(id)}
                 className={viewMode === id ? styles.modeBtnActive : styles.modeBtn}
               >
@@ -346,9 +350,10 @@ export default function List() {
           onUpdateRating={async (malId, rating) => {
             await updateRating(malId, rating);
           }}
-          onDelete={async (malId, hasRating) => {
-            await deleteEntry(malId, hasRating);
+          onDelete={async (malId) => {
+            await deleteEntry(malId);
           }}
+          onDeleteRating={deleteEntryRating}
         />
       )}
     </div>

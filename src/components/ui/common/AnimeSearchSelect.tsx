@@ -141,7 +141,8 @@ export default function AnimeSearchSelect({
               key={anime.malId}
               type="button"
               className={styles.dropdownItem}
-              onMouseDown={(e) => { e.preventDefault(); handleSelect(anime); }}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleSelect(anime)}
             >
               {anime.imgMedium && (
                 <img src={anime.imgMedium} alt="" className={styles.itemCover} />

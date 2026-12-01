@@ -3,6 +3,7 @@ import { Edit, Lock, Settings as SettingsIcon, CheckCircle, XCircle } from 'luci
 import Button from '@/components/ui/common/Button';
 import { useAuthStore } from '@/store/useAuthStore';
 import { authService } from '@/lib/authService';
+import { saveTheme } from '@/lib/theme';
 import type { SocialLink } from '@/lib/authService';
 import { extractApiError } from '@/lib/apiErrors';
 import { logger } from '@/lib/logger';
@@ -27,11 +28,11 @@ const styles = {
   input:       'w-full max-w-[200px] h-[32px] border border-border rounded-[5px] px-3 text-sm text-text-main bg-surface focus:outline-none focus:border-text-secondary',
   inputMd:     'w-full max-w-[260px] h-[32px] border border-border rounded-[5px] px-3 text-sm text-text-main bg-surface focus:outline-none focus:border-text-secondary',
   textarea:    'w-full max-w-[400px] h-[110px] border border-border rounded-[5px] px-3 py-2 text-sm text-text-main bg-surface resize-none focus:outline-none focus:border-text-secondary placeholder:text-text-muted',
-  linkInput:   'flex-1 h-[28px] border border-border rounded-[5px] px-3 text-sm text-text-main bg-surface focus:outline-none',
+  linkInput:   'flex-1 min-w-0 h-[28px] border border-border rounded-[5px] px-3 text-sm text-text-main bg-surface focus:outline-none',
   selectSmall: 'h-[28px] border border-border rounded-[5px] px-2 text-sm text-text-main bg-surface focus:outline-none capitalize',
   addLink:     'text-sm text-primary cursor-pointer hover:underline',
-  secRow:      'border border-border rounded-[5px] px-4 py-3 flex items-center justify-between text-sm text-text-main',
-  changeBtn:   'text-sm text-primary cursor-pointer hover:underline',
+  secRow:      'border border-border rounded-[5px] px-4 py-3 flex items-center justify-between gap-3 text-sm text-text-main',
+  changeBtn:   'shrink-0 text-sm text-primary cursor-pointer hover:underline',
   avatarCol:   'flex flex-col items-center gap-3 lg:items-center',
   avatarCirc:  'w-[140px] h-[140px] rounded-full bg-border-light overflow-hidden md:w-[174px] md:h-[174px]',
   editBtn:     'flex items-center gap-1 text-sm cursor-pointer text-text-secondary hover:text-primary transition-colors border border-border rounded-[5px] px-3 py-1',
@@ -45,6 +46,27 @@ type Section = 'general' | 'security';
 export default function Settings() {
   const { user, setUser } = useAuthStore();
   const [section, setSection] = useState<Section>('general');
+  const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
+  const [themeSaving, setThemeSaving] = useState(false);
+  const [themeError, setThemeError] = useState('');
+
+  async function changeTheme(dark: boolean) {
+    if (!user || themeSaving) return;
+    const previous = darkMode;
+    setDarkMode(dark);
+    setThemeSaving(true);
+    setThemeError('');
+    try {
+      await saveTheme(dark, authService.updateTheme);
+      const current = useAuthStore.getState().user;
+      if (current?.userId === user.userId) setUser({ ...current, darkMode: dark });
+    } catch {
+      setDarkMode(previous);
+      setThemeError('Could not save your theme. Please try again.');
+    } finally {
+      setThemeSaving(false);
+    }
+  }
 
   // Username change
   const [newUsername, setNewUsername] = useState('');
@@ -293,6 +315,21 @@ export default function Settings() {
                   <CheckCircle size={16} /> Email verified
                 </div>
               )}
+              <div className={styles.section}>
+                <h2 className={styles.sectionHead}>Appearance</h2>
+                <label className="flex items-center gap-3 text-sm text-text-main cursor-pointer w-fit">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={darkMode}
+                    disabled={themeSaving}
+                    onChange={e => changeTheme(e.target.checked)}
+                    className="toggle toggle-primary"
+                  />
+                  Dark mode
+                </label>
+                {themeError && <p role="alert" className={`${styles.feedback} ${styles.err}`}>{themeError}</p>}
+              </div>
             </>
           )}
 
@@ -303,7 +340,7 @@ export default function Settings() {
               {/* Email */}
               <div className="flex flex-col gap-1">
                 <div className={styles.secRow}>
-                  <span>Email — <span className="text-text-muted">{user?.email}</span></span>
+                  <span className="min-w-0 break-all">Email — <span className="text-text-muted">{user?.email}</span></span>
                   <button className={styles.changeBtn} onClick={() => { setEmailOpen(v => !v); setEmailMsg(null); }}>
                     Change
                   </button>

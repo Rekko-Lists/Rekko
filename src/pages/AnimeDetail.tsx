@@ -193,6 +193,11 @@ export default function AnimeDetail() {
               disabled={!userActions.isAuthenticated}
               disabledReason={disabledReason}
             />
+            {userActions.error && (
+              <p role="alert" className="text-sm text-status-red">
+                Could not save your change. Please try again.
+              </p>
+            )}
             <AnimeStatsRow
               mean={anime.mean ?? anime.malMean ?? 0}
               likes={userActions.likes}
