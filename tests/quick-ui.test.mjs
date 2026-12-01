@@ -11,11 +11,17 @@ test('filter sections start closed and expose their state', () => {
 });
 
 test('post share displays copied confirmation in feed and detail', () => {
-  for (const file of ['components/ui/feed/PostCard.tsx', 'pages/PostDetail.tsx']) {
+  for (const file of ['components/ui/feed/PostCard.tsx', 'components/ui/post-detail/PostDetailArticle.tsx']) {
     const source = read(file);
     assert.match(source, /Copied/);
     assert.match(source, /role="status"/);
   }
+});
+
+test('detail places copied confirmation next to the share button', () => {
+  const source = read('components/ui/post-detail/PostDetailArticle.tsx');
+  assert.match(source, /<Share2 size=\{16\} \/>\s*<\/button>\s*\{copied && <span role="status"/);
+  assert.match(read('pages/PostDetail.tsx'), /copied=\{copied\}/);
 });
 
 test('profile and settings align desktop controls to header margins', () => {
