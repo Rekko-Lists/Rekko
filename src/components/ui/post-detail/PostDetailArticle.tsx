@@ -13,6 +13,7 @@ interface Props {
   isOwner: boolean;
   onLike: () => void;
   onShare: () => void;
+  copied: boolean;
   onDelete: () => void;
   onAnimeClick: (anime: { id: string | number }) => void;
 }
@@ -46,6 +47,7 @@ export default function PostDetailArticle({
   isOwner,
   onLike,
   onShare,
+  copied,
   onDelete,
   onAnimeClick,
 }: Props) {
@@ -136,6 +138,7 @@ export default function PostDetailArticle({
           <button type="button" className={styles.actionBtn} onClick={onShare}>
             <Share2 size={16} />
           </button>
+          {copied && <span role="status" className="text-xs text-text-secondary">Copied</span>}
         </div>
       </div>
     </article>

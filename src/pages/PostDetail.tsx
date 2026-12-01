@@ -457,10 +457,10 @@ export default function PostDetail() {
             isOwner={isOwner}
             onLike={handlePostLike}
             onShare={handleSharePost}
+            copied={copied}
             onDelete={handlePostDelete}
             onAnimeClick={(anime) => navigate(`/animes/${anime.id}`)}
           />
-          {copied && <span role="status" className="text-xs text-text-secondary">Copied</span>}
 
           <CommentComposer
             currentUser={currentUser}
