@@ -1,0 +1,19 @@
+# Local development: Vite dev server with hot reload on http://localhost:5173.
+#   docker compose up --build
+# Expects the API from the Rekko-API repo on http://localhost:5001.
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    environment:
+      # File events do not cross the Colima bind mount; poll instead.
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/app
+      - web-node-modules:/app/node_modules
+
+volumes:
+  web-node-modules:
