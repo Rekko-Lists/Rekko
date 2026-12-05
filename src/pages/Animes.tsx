@@ -29,6 +29,23 @@ const PAGE_MAX_LIMIT = 110;
 const ADVANCED_PANEL_WIDTH = 461;
 const BODY_GAP = 8;
 
+// Temporada de anime en curso (hora de Japón), con el formato que guarda
+// la API en premieredSeason / premieredYear.
+function getCurrentSeason(): { year: number; season: string } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "numeric",
+  }).formatToParts(new Date());
+  const year = Number(parts.find((p) => p.type === "year")?.value);
+  const month = Number(parts.find((p) => p.type === "month")?.value);
+  const season =
+    month <= 3 ? "Winter" : month <= 6 ? "Spring" : month <= 9 ? "Summer" : "Fall";
+  return { year, season };
+}
+
+const CURRENT_SEASON = getCurrentSeason();
+
 // Params por tab — sort + filtros de una vez para evitar doble efecto
 const TAB_CONFIG: Record<string, Partial<GetAnimesParams>> = {
   "View All": {
@@ -40,8 +57,14 @@ const TAB_CONFIG: Record<string, Partial<GetAnimesParams>> = {
     filters: { "malRank[ne]": 0, "malRank[lte]": 500, ...DEFAULT_TYPE_FILTER },
   },
   "Seasonal Anime": {
-    sort: [{ field: "startDate", order: "desc" }],
-    filters: { "status[eq]": "currently_airing", ...DEFAULT_TYPE_FILTER },
+    // Solo lo estrenado en la temporada en curso: filtrar por "en emisión"
+    // colaba series largas y animes de temporadas pasadas.
+    sort: [{ field: "members", order: "desc" }],
+    filters: {
+      "premieredYear[eq]": CURRENT_SEASON.year,
+      "premieredSeason[eq]": CURRENT_SEASON.season,
+      ...DEFAULT_TYPE_FILTER,
+    },
   },
   "By Genre": {},
 };
