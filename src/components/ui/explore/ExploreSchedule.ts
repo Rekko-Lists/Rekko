@@ -78,9 +78,8 @@ export function groupAnimesByLocalBroadcastDay(animes: Anime[]) {
     grouped.get(broadcast.day)?.push({ anime, broadcast });
   }
 
-  for (const items of grouped.values()) {
-    items.sort((a, b) => a.broadcast.sortMinutes - b.broadcast.sortMinutes);
-  }
+  // The API returns the most popular first; keep that order so each day
+  // leads with its biggest shows instead of its earliest time slots.
 
   return grouped;
 }

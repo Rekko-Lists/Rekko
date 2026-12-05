@@ -59,7 +59,7 @@ const TAB_CONFIG: Record<string, Partial<GetAnimesParams>> = {
   "Seasonal Anime": {
     // Solo lo estrenado en la temporada en curso: filtrar por "en emisión"
     // colaba series largas y animes de temporadas pasadas.
-    sort: [{ field: "members", order: "desc" }],
+    sort: [{ field: "malMembers", order: "desc" }],
     filters: {
       "premieredYear[eq]": CURRENT_SEASON.year,
       "premieredSeason[eq]": CURRENT_SEASON.season,
