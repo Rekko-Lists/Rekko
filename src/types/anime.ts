@@ -16,8 +16,8 @@ export interface Anime {
   synopsis: string;
   imgMedium: string;
   imgLarge: string;
-  startDate: string;
-  endDate: string;
+  startDate: string | null;
+  endDate: string | null;
   /** Puntuación media en MAL (0–10) */
   malMean: number;
   /** Posición en el ranking de MAL */
