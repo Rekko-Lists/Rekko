@@ -4,6 +4,7 @@ import Seo from '@/components/seo/Seo';
 import Spinner from '@/components/ui/common/Spinner';
 import PostCard from '@/components/ui/feed/PostCard';
 import CommunityIcon from '@/components/community/CommunityIcon';
+import { LinkStack, PinnedLinks } from '@/components/community/CommunityLinks';
 import CommunitySettings from '@/components/community/CommunitySettings';
 import MembersPanel from '@/components/community/MembersPanel';
 import TagChip from '@/components/community/TagChip';
@@ -25,6 +26,9 @@ import { usePostComposer } from '@/store/usePostComposer';
 
 const styles = {
   page: 'mx-auto w-full max-w-[860px] px-4 pb-16 pt-6 font-gabarito md:px-6',
+  // Con fondo: la imagen queda fija detras y la columna va sobre un velo para que se lea.
+  backdrop: 'min-h-[calc(100vh-var(--header-height,70px))] bg-cover bg-fixed bg-center',
+  pageOnBackdrop: 'min-h-[calc(100vh-var(--header-height,70px))] bg-app-bg/90',
   header: 'rk-card mb-4 overflow-hidden',
   banner: 'h-[120px] w-full bg-cover bg-center sm:h-[150px]',
   headBody: 'flex flex-wrap items-start gap-3.5 p-4',
@@ -41,7 +45,7 @@ const styles = {
   aboutText: 'whitespace-pre-line text-[14px] leading-relaxed text-text-main',
 };
 
-type Tab = 'posts' | 'members' | 'about' | 'settings';
+type Tab = 'posts' | 'members' | 'links' | 'about' | 'settings';
 type CommunityFeedPost = Post & { member: MemberCard | null };
 
 export default function Community() {
@@ -115,10 +119,12 @@ export default function Community() {
   const full = community.members >= community.limits.maxMembers;
   const tagById = new Map(community.tags.map((tag) => [tag.tagId, tag]));
   // Settings solo existe para el equipo.
-  const shown: Tab = tab === 'settings' && !manages ? 'posts' : tab;
+  const hasLinks = community.links.length > 0;
+  const shown: Tab = (tab === 'settings' && !manages) || (tab === 'links' && !hasLinks) ? 'posts' : tab;
   const tabs: { id: Tab; label: string }[] = [
     { id: 'posts', label: 'Posts' },
     { id: 'members', label: `Members · ${community.members}` },
+    ...(hasLinks ? [{ id: 'links' as Tab, label: 'Links' }] : []),
     { id: 'about', label: 'About' },
     ...(manages ? [{ id: 'settings' as Tab, label: 'Settings' }] : []),
   ];
@@ -159,7 +165,11 @@ export default function Community() {
   }
 
   return (
-    <div className={styles.page}>
+    <div
+      className={community.background ? styles.backdrop : undefined}
+      style={community.background ? { backgroundImage: `url(${community.background})` } : undefined}
+    >
+    <div className={`${styles.page} ${community.background ? styles.pageOnBackdrop : ''}`}>
       <Seo title={community.name} description={community.description ?? `${community.name}, a community on Rekko.`} />
 
       <header className={styles.header} style={{ borderTop: `3px solid ${community.accentColor ?? '#FF9E00'}` }}>
@@ -174,6 +184,7 @@ export default function Community() {
               {role ? ` · you are ${role === 'OWNER' ? 'the owner' : role === 'MOD' ? 'a mod' : 'a member'}` : ''}
             </p>
             {community.description && <p className={styles.text}>{community.description}</p>}
+            <PinnedLinks links={community.links} />
           </div>
           <div className={styles.actions}>
             {role && (
@@ -274,6 +285,8 @@ export default function Community() {
 
       {shown === 'members' && <MembersPanel community={community} onChanged={load} />}
 
+      {shown === 'links' && <LinkStack links={community.links} accentColor={community.accentColor} />}
+
       {shown === 'about' && (
         <div className={styles.about}>
           <h2 className="rk-heading-sm mb-4">Rules</h2>
@@ -292,6 +305,7 @@ export default function Community() {
       )}
 
       {shown === 'settings' && <CommunitySettings community={community} onChanged={load} />}
+    </div>
     </div>
   );
 }

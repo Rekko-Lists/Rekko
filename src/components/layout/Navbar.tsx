@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { isStaff } from '@/lib/roles';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Megaphone } from 'lucide-react';
+import { openWhatsNew } from '@/lib/whatsNew';
 import BrandLogo from '@/components/ui/common/BrandLogo';
 import rekkoSword from '@/assets/rekko_sword.png';
 import SearchBar from '@/components/ui/common/SearchBar';
@@ -41,6 +42,7 @@ const styles = {
   menu: 'absolute right-0 top-full z-50 mt-1.5 w-44 rounded-card border-[1.5px] border-border bg-surface p-1',
   menuItem: 'block w-full rounded-[4px] px-3 py-2 text-left text-sm text-text-main hover:bg-border-light/60',
   menuDanger: 'block w-full rounded-[4px] px-3 py-2 text-left text-sm text-status-red hover:bg-border-light/60',
+  menuNew: 'my-1 flex w-full items-center gap-2 rounded-[4px] border border-primary/40 bg-primary/10 px-3 py-2 text-left text-sm font-medium text-text-main hover:bg-primary/20 [&>svg]:text-primary',
   menuRule: 'my-1 h-px bg-border-light',
   authLink: 'text-sm text-text-main hover:text-primary',
   authBtn: 'inline-flex h-9 items-center rounded-btn bg-gradient-cta px-4 text-sm text-white',
@@ -108,6 +110,18 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
           <Link to="/rekkap" className={styles.menuItem} role="menuitem">Rekkap</Link>
           <Link to="/leaderboard" className={styles.menuItem} role="menuitem">Leaderboard</Link>
           <Link to="/settings" className={styles.menuItem} role="menuitem">Settings</Link>
+          <button
+            type="button"
+            className={styles.menuNew}
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              openWhatsNew();
+            }}
+          >
+            <Megaphone size={15} />
+            What's new
+          </button>
           {isStaff(user.role) && (
             <Link to="/admin" className={styles.menuItem} role="menuitem">
               {user.role === 'ADMIN' ? 'Admin panel' : user.role === 'MODERATOR' ? 'Moderation' : 'Animedle challenges'}

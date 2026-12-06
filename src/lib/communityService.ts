@@ -20,6 +20,14 @@ export interface CommunityTag {
   color: string;
 }
 
+export interface CommunityLink {
+  linkId: number;
+  label: string;
+  url: string;
+  /** Fijado: sale tambien en la cabecera. */
+  pinned: boolean;
+}
+
 export interface MemberCard {
   role: MemberRole;
   alias: string | null;
@@ -34,15 +42,21 @@ export interface Community extends CommunitySummary {
     maxMembers: number;
     maxTags: number;
     maxTagsPerMember: number;
+    maxLinks: number;
+    maxPinnedLinks: number;
     iconMaxBytes: number;
     bannerMaxBytes: number;
+    backgroundMaxBytes: number;
   };
+  /** Fondo de pagina de la comunidad. */
+  background: string | null;
   posts: number;
   owner: string;
   createdAt: string;
   /** Solo lo recibe el equipo de la comunidad. */
   discordConnected?: boolean;
   tags: CommunityTag[];
+  links: CommunityLink[];
   membership: MemberCard | null;
 }
 
@@ -105,7 +119,13 @@ export async function deleteCommunity(slug: string): Promise<void> {
   await api.delete(path(slug));
 }
 
-export async function uploadCommunityImage(slug: string, kind: 'icon' | 'banner', file: File): Promise<string> {
+export type CommunityImageKind = 'icon' | 'banner' | 'background';
+
+export async function removeCommunityImage(slug: string, kind: CommunityImageKind): Promise<void> {
+  await api.delete(`${path(slug)}/${kind}`);
+}
+
+export async function uploadCommunityImage(slug: string, kind: CommunityImageKind, file: File): Promise<string> {
   const form = new FormData();
   form.append('image', file);
   const res = await api.post<{ data: { url: string } }>(`${path(slug)}/${kind}`, form, {
@@ -141,6 +161,13 @@ export async function createTag(slug: string, name: string, color: string): Prom
 export const updateTag = (slug: string, tagId: number, name: string, color: string) =>
   api.patch(`${path(slug)}/tags/${tagId}`, { name, color });
 export const deleteTag = (slug: string, tagId: number) => api.delete(`${path(slug)}/tags/${tagId}`);
+
+type LinkInput = Omit<CommunityLink, 'linkId'>;
+
+export const createLink = (slug: string, link: LinkInput) => api.post(`${path(slug)}/links`, link);
+export const updateLink = (slug: string, linkId: number, link: LinkInput) =>
+  api.patch(`${path(slug)}/links/${linkId}`, link);
+export const deleteLink = (slug: string, linkId: number) => api.delete(`${path(slug)}/links/${linkId}`);
 
 export async function getCommunityPosts(slug: string, page = 1, signal?: AbortSignal) {
   const res = await api.get<{ data: { posts: CommunityPost[]; pagination: Pagination } }>(`${path(slug)}/posts`, {

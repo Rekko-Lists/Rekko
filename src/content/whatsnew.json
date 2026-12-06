@@ -5,6 +5,34 @@
     "title": "Rekko has a new look",
     "items": [
       {
+        "title": "Communities",
+        "description": "Start a community or join one: its own posts, members, mods, aliases and custom tags.",
+        "link": "/communities"
+      },
+      {
+        "title": "Make your community yours",
+        "description": "Give it an icon, a banner, a page background and an accent colour, and add links to your website and socials."
+      },
+      {
+        "title": "Discord, connected",
+        "description": "Link your Discord account and bring the Rekko bot to your community's server for episode notices and watch parties.",
+        "link": "/settings?section=connections"
+      },
+      {
+        "title": "Season rekkaps",
+        "description": "A recap of what you watched each season, and a Rekko Recap of your whole year.",
+        "link": "/rekkap"
+      },
+      {
+        "title": "New leaderboard",
+        "description": "A proper podium for the top three, and a switch to see how communities rank.",
+        "link": "/leaderboard"
+      },
+      {
+        "title": "Post pages",
+        "description": "Opening a post now shows it and its comments in a cleaner layout."
+      },
+      {
         "title": "Redesigned feed",
         "description": "Recommendations and regular posts now have their own layouts.",
         "link": "/feed"

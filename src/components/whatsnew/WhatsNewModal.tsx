@@ -8,6 +8,7 @@ import {
   getUnseenReleases,
   isWhatsNewForced,
   markWhatsNewSeen,
+  onWhatsNewOpen,
   type WhatsNewRelease,
 } from '@/lib/whatsNew';
 
@@ -31,7 +32,7 @@ const styles = {
 
 /**
  * Shown once to a logged-in user who comes back after a release they have not
- * seen. Mounted once in MainLayout; renders nothing the rest of the time.
+ * seen, and on demand from the account menu. Mounted once in MainLayout; renders nothing the rest of the time.
  */
 export default function WhatsNewModal() {
   const user = useAuthStore((s) => s.user);
@@ -62,6 +63,9 @@ export default function WhatsNewModal() {
     checkedFor.current = userId;
     setReleases(getUnseenReleases(userId, createdAt));
   }, [userId, username, createdAt, forced]);
+
+  // Asked for from the account menu: the whole history, newest first.
+  useEffect(() => onWhatsNewOpen(() => setReleases(RELEASES)), []);
 
   const open = releases.length > 0 && userId != null;
 

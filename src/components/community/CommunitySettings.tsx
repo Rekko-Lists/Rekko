@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trash2 } from 'lucide-react';
 import CommunityDiscordPanel from '@/components/community/CommunityDiscordPanel';
+import CommunityLinksPanel from '@/components/community/CommunityLinksPanel';
 import { extractApiError } from '@/lib/apiErrors';
 import {
   createTag,
@@ -9,10 +10,20 @@ import {
   deleteTag,
   updateCommunity,
   updateTag,
+  removeCommunityImage,
   uploadCommunityImage,
   type Community,
+  type CommunityImageKind,
   type CommunityTag,
 } from '@/lib/communityService';
+
+const IMAGE_KINDS: CommunityImageKind[] = ['icon', 'banner', 'background'];
+const IMAGE_LABEL: Record<CommunityImageKind, string> = { icon: 'Icon', banner: 'Banner', background: 'Background' };
+const IMAGE_HINT: Record<CommunityImageKind, string> = {
+  icon: 'Square',
+  banner: 'Wide',
+  background: 'Shown behind the whole community page. Landscape',
+};
 
 const styles = {
   card: 'rk-card mb-4 p-4',
@@ -98,9 +109,9 @@ export default function CommunitySettings({ community, onChanged }: Props) {
     }
   }
 
-  async function upload(kind: 'icon' | 'banner', file: File | undefined) {
+  async function upload(kind: CommunityImageKind, file: File | undefined) {
     if (!file) return;
-    const limit = kind === 'icon' ? community.limits.iconMaxBytes : community.limits.bannerMaxBytes;
+    const limit = community.limits[`${kind}MaxBytes`];
     if (file.size > limit) {
       setImageNote(`That image is too heavy. The limit for the ${kind} is ${kb(limit)}.`);
       return;
@@ -109,9 +120,19 @@ export default function CommunitySettings({ community, onChanged }: Props) {
     try {
       await uploadCommunityImage(community.slug, kind, file);
       onChanged();
-      setImageNote(kind === 'icon' ? 'Icon updated.' : 'Banner updated.');
+      setImageNote(`${IMAGE_LABEL[kind]} updated.`);
     } catch (err) {
       setImageNote(extractApiError(err, 'Could not upload the image.'));
+    }
+  }
+
+  async function removeImage(kind: CommunityImageKind) {
+    try {
+      await removeCommunityImage(community.slug, kind);
+      onChanged();
+      setImageNote(`${IMAGE_LABEL[kind]} removed.`);
+    } catch (err) {
+      setImageNote(extractApiError(err, 'Could not remove the image.'));
     }
   }
 
@@ -176,16 +197,26 @@ export default function CommunitySettings({ community, onChanged }: Props) {
       {isOwner && (
         <div className={styles.card}>
           <h2 className={styles.title}>Images</h2>
-          <div className={styles.row}>
-            <label className="rk-label" htmlFor="cs-icon">Icon</label>
-            <input id="cs-icon" type="file" accept="image/jpeg,image/png,image/webp" className="text-[13px]" onChange={(e) => upload('icon', e.target.files?.[0])} />
-            <p className={styles.hint}>Square, up to {kb(community.limits.iconMaxBytes)}.</p>
-          </div>
-          <div className={styles.row}>
-            <label className="rk-label" htmlFor="cs-banner">Banner</label>
-            <input id="cs-banner" type="file" accept="image/jpeg,image/png,image/webp" className="text-[13px]" onChange={(e) => upload('banner', e.target.files?.[0])} />
-            <p className={styles.hint}>Wide, up to {kb(community.limits.bannerMaxBytes)}.</p>
-          </div>
+          {IMAGE_KINDS.map((kind) => (
+            <div key={kind} className={styles.row}>
+              <label className="rk-label" htmlFor={`cs-${kind}`}>{IMAGE_LABEL[kind]}</label>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <input
+                  id={`cs-${kind}`}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="text-[13px]"
+                  onChange={(e) => upload(kind, e.target.files?.[0])}
+                />
+                {community[kind] && (
+                  <button type="button" className="rk-link" onClick={() => removeImage(kind)}>
+                    Remove {kind}
+                  </button>
+                )}
+              </div>
+              <p className={styles.hint}>{IMAGE_HINT[kind]}, up to {kb(community.limits[`${kind}MaxBytes`])}.</p>
+            </div>
+          ))}
           <p className={styles.note} role="status">{imageNote}</p>
         </div>
       )}
@@ -207,6 +238,8 @@ export default function CommunitySettings({ community, onChanged }: Props) {
         )}
         <p className={styles.note} role="status">{tagNote}</p>
       </div>
+
+      <CommunityLinksPanel community={community} onChanged={onChanged} />
 
       <CommunityDiscordPanel community={community} />
 

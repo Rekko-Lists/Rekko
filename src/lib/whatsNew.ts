@@ -61,6 +61,18 @@ function releasesAfter(lastSeenId: string): WhatsNewRelease[] {
   return index === -1 ? RELEASES.slice(0, 1) : RELEASES.slice(0, index);
 }
 
+const OPEN_EVENT = 'rekko:whatsnew';
+
+/** Opens the modal on demand (account menu), with every release. */
+export function openWhatsNew(): void {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
+export function onWhatsNewOpen(handler: () => void): () => void {
+  window.addEventListener(OPEN_EVENT, handler);
+  return () => window.removeEventListener(OPEN_EVENT, handler);
+}
+
 export function isWhatsNewForced(search: string): boolean {
   return new URLSearchParams(search).has(WHATS_NEW_FORCE_PARAM);
 }
