@@ -1,0 +1,294 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import Seo from '@/components/seo/Seo';
+import Spinner from '@/components/ui/common/Spinner';
+import PostCard from '@/components/ui/feed/PostCard';
+import CommunityIcon from '@/components/community/CommunityIcon';
+import CommunitySettings from '@/components/community/CommunitySettings';
+import MembersPanel from '@/components/community/MembersPanel';
+import TagChip from '@/components/community/TagChip';
+import { extractApiError } from '@/lib/apiErrors';
+import {
+  getCommunity,
+  getCommunityPosts,
+  joinCommunity,
+  leaveCommunity,
+  removeCommunityPost,
+  ROLE_LABEL,
+  type Community as CommunityData,
+  type MemberCard,
+} from '@/lib/communityService';
+import { deletePost, likePost, toFeedPost, unlikePost } from '@/lib/postService';
+import { useAuthStore } from '@/store/useAuthStore';
+import type { Post } from '@/store/useFeedStore';
+import { usePostComposer } from '@/store/usePostComposer';
+
+const styles = {
+  page: 'mx-auto w-full max-w-[860px] px-4 pb-16 pt-6 font-gabarito md:px-6',
+  header: 'rk-card mb-4 overflow-hidden',
+  banner: 'h-[120px] w-full bg-cover bg-center sm:h-[150px]',
+  headBody: 'flex flex-wrap items-start gap-3.5 p-4',
+  name: 'text-[24px] font-medium leading-tight text-text-main',
+  meta: 'mt-1 text-[13px] text-text-secondary',
+  text: 'mt-2 max-w-[60ch] whitespace-pre-line text-[14px] leading-snug text-text-main',
+  actions: 'flex flex-wrap items-center gap-2',
+  tabs: 'mb-4 flex flex-wrap gap-1.5',
+  note: 'mb-3 text-[13px] text-text-secondary',
+  strip: 'mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[13px] text-text-secondary',
+  stripName: 'font-medium text-text-main',
+  empty: 'rk-card p-6 text-[14px] text-text-secondary',
+  about: 'rk-card p-4',
+  aboutText: 'whitespace-pre-line text-[14px] leading-relaxed text-text-main',
+};
+
+type Tab = 'posts' | 'members' | 'about' | 'settings';
+type CommunityFeedPost = Post & { member: MemberCard | null };
+
+export default function Community() {
+  const { slug = '' } = useParams<{ slug: string }>();
+  const me = useAuthStore((s) => s.user);
+  const openComposer = usePostComposer((s) => s.open);
+  const published = usePostComposer((s) => s.published);
+
+  const [community, setCommunity] = useState<CommunityData | null>(null);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState<Tab>('posts');
+  const [note, setNote] = useState('');
+  const [posts, setPosts] = useState<CommunityFeedPost[]>([]);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [postsLoading, setPostsLoading] = useState(true);
+  const liking = useRef(new Set<string>());
+
+  const load = useCallback(() => {
+    return getCommunity(slug)
+      .then((data) => {
+        setCommunity(data);
+        setError('');
+      })
+      .catch((err) => setError(extractApiError(err, 'Could not load this community.')));
+  }, [slug]);
+
+  useEffect(() => {
+    setCommunity(null);
+    setTab('posts');
+    load();
+  }, [load, me?.username]);
+
+  const loadPosts = useCallback(
+    (target: number) => {
+      setPostsLoading(true);
+      return getCommunityPosts(slug, target)
+        .then((res) => {
+          const mapped = res.posts.map((post) => ({ ...toFeedPost(post), member: post.member }));
+          setPosts((prev) => (target === 1 ? mapped : [...prev, ...mapped]));
+          setPage(target);
+          setPages(res.pagination.pages);
+        })
+        .catch(() => undefined)
+        .finally(() => setPostsLoading(false));
+    },
+    [slug],
+  );
+
+  // Al entrar y cada vez que se publica algo desde el modal.
+  useEffect(() => {
+    loadPosts(1);
+  }, [loadPosts, published]);
+
+  if (error) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.empty}>
+          <p className="text-[18px] font-medium text-text-main">No community here</p>
+          <p className="mt-1">{error}</p>
+          <Link to="/communities" className="rk-link mt-3 inline-block">See all communities</Link>
+        </div>
+      </div>
+    );
+  }
+  if (!community) return <div className="flex justify-center py-24"><Spinner /></div>;
+
+  const role = community.membership?.role;
+  const manages = role === 'OWNER' || role === 'MOD';
+  const full = community.members >= community.limits.maxMembers;
+  const tagById = new Map(community.tags.map((tag) => [tag.tagId, tag]));
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'posts', label: 'Posts' },
+    { id: 'members', label: `Members · ${community.members}` },
+    { id: 'about', label: 'About' },
+    ...(manages ? [{ id: 'settings' as Tab, label: 'Settings' }] : []),
+  ];
+
+  async function membership(action: 'join' | 'leave') {
+    setNote('');
+    try {
+      await (action === 'join' ? joinCommunity(slug) : leaveCommunity(slug));
+      await load();
+    } catch (err) {
+      setNote(extractApiError(err, 'That did not work. Try again.'));
+    }
+  }
+
+  async function like(id: string) {
+    const current = posts.find((p) => p.id === id);
+    if (!current || liking.current.has(id)) return;
+    liking.current.add(id);
+    const set = (liked: boolean, likes: number) =>
+      setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, liked, likes } : p)));
+    set(!current.liked, current.liked ? Math.max(0, current.likes - 1) : current.likes + 1);
+    try {
+      await (current.liked ? unlikePost(Number(id)) : likePost(Number(id)));
+    } catch {
+      set(current.liked, current.likes);
+    } finally {
+      liking.current.delete(id);
+    }
+  }
+
+  async function remove(id: string, asTeam: boolean) {
+    try {
+      await (asTeam ? removeCommunityPost(slug, Number(id)) : deletePost(Number(id)));
+      setPosts((prev) => prev.filter((p) => p.id !== id));
+    } catch (err) {
+      setNote(extractApiError(err, 'Could not remove the post.'));
+    }
+  }
+
+  return (
+    <div className={styles.page}>
+      <Seo title={community.name} description={community.description ?? `${community.name}, a community on Rekko.`} />
+
+      <header className={styles.header} style={{ borderTop: `3px solid ${community.accentColor ?? '#FF9E00'}` }}>
+        {community.banner && <div className={styles.banner} style={{ backgroundImage: `url(${community.banner})` }} />}
+        <div className={styles.headBody}>
+          <CommunityIcon name={community.name} icon={community.icon} accentColor={community.accentColor} size={64} />
+          <div className="min-w-0 flex-1">
+            <h1 className={styles.name}>{community.name}</h1>
+            <p className={styles.meta}>
+              {community.members} of {community.limits.maxMembers} members · started by{' '}
+              <Link to={`/profile/${community.owner}`} className="rk-link">@{community.owner}</Link>
+              {role ? ` · you are ${role === 'OWNER' ? 'the owner' : role === 'MOD' ? 'a mod' : 'a member'}` : ''}
+            </p>
+            {community.description && <p className={styles.text}>{community.description}</p>}
+          </div>
+          <div className={styles.actions}>
+            {role && (
+              <button
+                type="button"
+                className="rk-btn rk-btn-primary"
+                onClick={() => openComposer('POST', { slug: community.slug, name: community.name })}
+              >
+                New post
+              </button>
+            )}
+            {!role && me && (
+              <button type="button" className="rk-btn rk-btn-primary" disabled={full} onClick={() => membership('join')}>
+                {full ? 'Community full' : 'Join'}
+              </button>
+            )}
+            {!me && <Link to="/login" className="rk-btn rk-btn-primary">Log in to join</Link>}
+            {role && role !== 'OWNER' && (
+              <button
+                type="button"
+                className="rk-btn rk-btn-ghost"
+                onClick={() => {
+                  if (window.confirm(`Leave ${community.name}?`)) membership('leave');
+                }}
+              >
+                Leave
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {note && <p className={styles.note} role="status">{note}</p>}
+
+      <div className={styles.tabs} role="tablist" aria-label="Community sections">
+        {tabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            className={`rk-chip ${tab === item.id ? 'rk-chip-on' : ''}`}
+            onClick={() => setTab(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'posts' && (
+        <div className="flex flex-col gap-4">
+          {posts.map((post) => {
+            const mine = post.user === me?.username;
+            const member = post.member;
+            const showStrip = member && (member.alias || member.tagIds.length > 0 || member.role !== 'MEMBER');
+            return (
+              <div key={post.id}>
+                {(showStrip || (manages && !mine)) && (
+                  <div className={styles.strip}>
+                    {member?.alias && <span className={styles.stripName}>{member.alias}</span>}
+                    {member && member.role !== 'MEMBER' && <span>{ROLE_LABEL[member.role]}</span>}
+                    {member?.tagIds.map((id) => {
+                      const tag = tagById.get(id);
+                      return tag ? <TagChip key={id} tag={tag} /> : null;
+                    })}
+                    {manages && !mine && (
+                      <button
+                        type="button"
+                        className="ml-auto text-status-red hover:underline"
+                        onClick={() => {
+                          if (window.confirm('Remove this post from the community?')) remove(post.id, true);
+                        }}
+                      >
+                        Remove post
+                      </button>
+                    )}
+                  </div>
+                )}
+                <PostCard post={post} onLike={like} onDelete={(id) => remove(id, false)} />
+              </div>
+            );
+          })}
+          {postsLoading && <div className="flex justify-center py-8"><Spinner /></div>}
+          {!postsLoading && posts.length === 0 && (
+            <p className={styles.empty}>
+              {role ? 'Nothing posted yet. Start the conversation.' : 'Nothing posted yet. Join to write the first post.'}
+            </p>
+          )}
+          {!postsLoading && page < pages && (
+            <div className="flex justify-center">
+              <button type="button" className="rk-btn rk-btn-ghost" onClick={() => loadPosts(page + 1)}>
+                Show more
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'members' && <MembersPanel community={community} onChanged={load} />}
+
+      {tab === 'about' && (
+        <div className={styles.about}>
+          <h2 className="rk-heading-sm mb-4">Rules</h2>
+          <p className={styles.aboutText}>{community.rules || 'This community has not written its rules yet. The Rekko rules apply.'}</p>
+          {community.tags.length > 0 && (
+            <>
+              <h2 className="rk-heading-sm mb-4 mt-6">Tags</h2>
+              <div className="flex flex-wrap gap-1.5">
+                {community.tags.map((tag) => (
+                  <TagChip key={tag.tagId} tag={tag} />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {tab === 'settings' && manages && <CommunitySettings community={community} onChanged={load} />}
+    </div>
+  );
+}

@@ -28,6 +28,10 @@ const About = lazy(() => import("@/pages/About"));
 const Rules = lazy(() => import("@/pages/Rules"));
 const Faq = lazy(() => import("@/pages/Faq"));
 const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
+const Rekkap = lazy(() => import("@/pages/Rekkap"));
+const Communities = lazy(() => import("@/pages/Communities"));
+const Community = lazy(() => import("@/pages/Community"));
+const RekkapRedirect = lazy(() => import("@/pages/Rekkap").then((m) => ({ default: m.RekkapRedirect })));
 
 function page(element: ReactNode) {
   return (
@@ -74,6 +78,11 @@ export const router = createBrowserRouter([
       { path: "animes/:malId/posts", element: page(<AnimePosts />) },
       { path: "post/:postId", element: page(<PostDetail />) },
       { path: "profile/:username", element: page(<Profile />) },
+      { path: "communities", element: page(<Communities />) },
+      { path: "c/:slug", element: page(<Community />) },
+      { path: "rekkap", element: page(<RekkapRedirect />) },
+      { path: "rekkap/:username/:year", element: page(<Rekkap />) },
+      { path: "rekkap/:username/:year/:season", element: page(<Rekkap />) },
       { path: "/about", element: page(<About />) },
       { path: "/rules", element: page(<Rules />) },
       { path: "/faq", element: page(<Faq /> )},

@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 import Navbar from './Navbar';
 import BottomNav from './BottomNav';
 import ChristmasDecor from '@/components/seasonal/ChristmasDecor';
+import RekkapNotice from '@/components/rekkap/RekkapNotice';
 import WhatsNewModal from '@/components/whatsnew/WhatsNewModal';
 import CreatePostModal from '@/components/ui/post/CreatePostModal';
 import { usePostComposer } from '@/store/usePostComposer';
@@ -44,8 +45,9 @@ export default function MainLayout() {
       </main>
       <BottomNav />
       <ChristmasDecor />
+      <RekkapNotice />
       <WhatsNewModal />
-      <CreatePostModal isOpen={composer.isOpen} onClose={composer.close} initialType={composer.type} />
+      <CreatePostModal isOpen={composer.isOpen} onClose={composer.close} initialType={composer.type} community={composer.community} />
     </div>
   );
 }

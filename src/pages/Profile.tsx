@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import RoleTag from '@/components/ui/common/RoleTag';
+import { currentSeason, seasonLabel } from '@/lib/rekkapService';
+
+const rekkapSeason = currentSeason();
 import { Edit, Settings as SettingsIcon, Image, Flame } from 'lucide-react';
 import {
   FaTwitter, FaInstagram, FaGithub, FaYoutube, FaTwitch,
   FaLinkedin, FaDiscord, FaTiktok,
 } from 'react-icons/fa';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import Avatar from '@/components/ui/common/Avatar';
 import Button from '@/components/ui/common/Button';
 import Spinner from '@/components/ui/common/Spinner';
@@ -353,6 +356,12 @@ export default function Profile() {
                   {(profileUser?.streak ?? 0) === 1 ? 'día' : 'días'}
                 </span>
               </span>
+              <Link
+                to={`/rekkap/${profileUser?.username ?? username}/${rekkapSeason.year}/${rekkapSeason.season}`}
+                className="rk-link text-sm"
+              >
+                {seasonLabel(rekkapSeason.year, rekkapSeason.season)} rekkap
+              </Link>
             </div>
             {profileUser?.biography && (
               <p className="text-sm text-text-secondary mt-1">{profileUser.biography}</p>

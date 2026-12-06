@@ -17,6 +17,7 @@ const TABS = [
   { label: 'Explore', to: '/explore' },
   { label: 'Animes', to: '/animes' },
   { label: 'List', to: '/list' },
+  { label: 'Communities', to: '/communities' },
   { label: 'Animedle', to: '/animedle' },
 ];
 
@@ -25,7 +26,7 @@ const styles = {
   // Desktop: one row. Logo and tabs on the left, search in the middle, account on the right.
   row: 'hidden h-[68px] items-center gap-6 px-[6%] lg:flex',
   logo: 'flex-shrink-0 cursor-pointer',
-  tabs: 'flex h-full items-stretch gap-6',
+  tabs: 'flex h-full items-stretch gap-4 xl:gap-6',
   tab: 'relative flex items-center text-[15px] text-text-secondary transition-colors hover:text-text-main',
   tabActive:
     'text-text-main after:absolute after:inset-x-0 after:bottom-[-1.5px] after:h-[2.5px] after:bg-primary',
@@ -102,7 +103,9 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
         <div className={styles.menu} role="menu">
           <Link to={`/profile/${user.username}`} className={styles.menuItem} role="menuitem">Profile</Link>
           <Link to="/list" className={styles.menuItem} role="menuitem">My list</Link>
+          {compact && <Link to="/communities" className={styles.menuItem} role="menuitem">Communities</Link>}
           {compact && <Link to="/animedle" className={styles.menuItem} role="menuitem">Animedle</Link>}
+          <Link to="/rekkap" className={styles.menuItem} role="menuitem">Rekkap</Link>
           <Link to="/leaderboard" className={styles.menuItem} role="menuitem">Leaderboard</Link>
           <Link to="/settings" className={styles.menuItem} role="menuitem">Settings</Link>
           {isStaff(user.role) && (

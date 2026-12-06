@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect, useCallback, useId } from 'react';
 import { X, ImageIcon } from 'lucide-react';
 import { createPost, type PostType } from '@/lib/postService';
-import { usePostComposer } from '@/store/usePostComposer';
+import { usePostComposer, type ComposerCommunity } from '@/store/usePostComposer';
 import { searchAnimes } from '@/lib/searchService';
 import { extractApiError } from '@/lib/apiErrors';
 import type { Anime } from '@/types/anime';
@@ -18,6 +18,8 @@ interface Props {
   onClose: () => void;
   /** Which kind the modal starts on. */
   initialType?: PostType;
+  /** Comunidad en la que se publica, si no es el feed. */
+  community?: ComposerCommunity | null;
 }
 
 const TYPE_OPTIONS: { value: PostType; label: string; hint: string }[] = [
@@ -28,7 +30,7 @@ const TYPE_OPTIONS: { value: PostType; label: string; hint: string }[] = [
 const field =
   'w-full rounded-btn border-[1.5px] border-border bg-app-bg text-text-main text-sm px-3 py-2.5 placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors';
 
-export default function CreatePostModal({ isOpen, onClose, initialType = 'POST' }: Props) {
+export default function CreatePostModal({ isOpen, onClose, initialType = 'POST', community = null }: Props) {
   const markPublished = usePostComposer((s) => s.markPublished);
   const [type, setType] = useState<PostType>(initialType);
   const isRecommendation = type === 'RECOMMENDATION';
@@ -258,6 +260,7 @@ export default function CreatePostModal({ isOpen, onClose, initialType = 'POST' 
         animeIds: selectedAnimes.map((a) => a.malId),
         photo,
         type,
+        communitySlug: community?.slug,
       });
       markPublished();
       onClose();
@@ -290,7 +293,7 @@ export default function CreatePostModal({ isOpen, onClose, initialType = 'POST' 
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-3 pb-2 border-b border-border-light">
-          <h2 id={headingId} className="text-[18px] font-medium text-text-main">{isRecommendation ? 'New recommendation' : 'New post'}</h2>
+          <h2 id={headingId} className="text-[18px] font-medium text-text-main">{isRecommendation ? 'New recommendation' : 'New post'}{community ? ` in ${community.name}` : ''}</h2>
           <button
             className="min-w-11 min-h-11 inline-flex items-center justify-center text-text-muted hover:text-text-main transition-colors"
             onClick={onClose}

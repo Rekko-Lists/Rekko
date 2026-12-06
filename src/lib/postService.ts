@@ -10,6 +10,8 @@ interface CreatePostParams {
   description?: string;
   animeIds?: number[];
   photo?: File | null;
+  /** Publica dentro de esta comunidad en vez de en el feed. */
+  communitySlug?: string;
 }
 
 export async function createPost(params: CreatePostParams): Promise<void> {
@@ -22,7 +24,8 @@ export async function createPost(params: CreatePostParams): Promise<void> {
   if (params.photo) formData.append("postImage", params.photo);
   if (params.type) formData.append("type", params.type);
 
-  await api.post("/post", formData, {
+  const url = params.communitySlug ? `/community/${encodeURIComponent(params.communitySlug)}/posts` : "/post";
+  await api.post(url, formData, {
     headers: { "Content-Type": "multipart/form-data" },
   });
 }
