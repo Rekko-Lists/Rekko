@@ -153,3 +153,14 @@ export async function getCommunityPosts(slug: string, page = 1, signal?: AbortSi
 export const removeCommunityPost = (slug: string, postId: number) => api.delete(`${path(slug)}/posts/${postId}`);
 
 export const ROLE_LABEL: Record<MemberRole, string> = { OWNER: 'Owner', MOD: 'Mod', MEMBER: 'Member' };
+
+export interface RankedCommunity extends CommunitySummary {
+  posts: number;
+  /** Suma de likes de los posts de la comunidad. */
+  reputation: number;
+}
+
+export async function getCommunityLeaderboard(signal?: AbortSignal): Promise<RankedCommunity[]> {
+  const res = await api.get<{ data: { communities: RankedCommunity[] } }>('/community/leaderboard', { signal });
+  return res.data.data.communities;
+}

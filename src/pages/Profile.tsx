@@ -15,7 +15,6 @@ import Spinner from '@/components/ui/common/Spinner';
 import PostCard from '@/components/ui/feed/PostCard';
 import ImageUploadModal, { type UploadImageType } from '@/components/ui/profile/ImageUploadModal';
 import ProfileAnimeList from '@/components/ui/profile/ProfileAnimeList';
-import rekkoSword from '@/assets/rekko_sword.png';
 import { authService } from '@/lib/authService';
 import type { PublicProfile } from '@/lib/authService';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -277,13 +276,6 @@ export default function Profile() {
           <Image size={13} /> Background
         </button>
       )}
-
-      {/* Sword decoration */}
-      <img
-        src={rekkoSword}
-        alt=""
-        className="hidden md:block absolute right-2 top-[60px] h-[220px] object-contain rotate-[-20deg] opacity-75 pointer-events-none z-10"
-      />
 
       {/* Profile card */}
       <div className="relative max-w-[760px] mx-auto bg-surface border-[1.5px] border-border border-top-none min-h-screen">
