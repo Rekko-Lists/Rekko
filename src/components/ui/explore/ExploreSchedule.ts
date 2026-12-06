@@ -30,8 +30,13 @@ export interface LocalBroadcastInfo {
 }
 
 export function getLocalBroadcastInfo(anime: Anime): LocalBroadcastInfo | null {
-  const dayOfWeek = anime.broadcast?.dayOfWeek?.toLowerCase();
-  const startTime = anime.broadcast?.startTime;
+  return convertJstSlot(anime.broadcast?.dayOfWeek, anime.broadcast?.startTime);
+}
+
+/** JST weekday + "HH:mm" -> the viewer's local weekday and time. */
+export function convertJstSlot(jstDay?: string | null, jstTime?: string | null): LocalBroadcastInfo | null {
+  const dayOfWeek = jstDay?.toLowerCase();
+  const startTime = jstTime;
   if (!dayOfWeek || !startTime) return null;
 
   const dayIndex = JST_DAY_INDEX[dayOfWeek];
@@ -82,4 +87,78 @@ export function groupAnimesByLocalBroadcastDay(animes: Anime[]) {
   // leads with its biggest shows instead of its earliest time slots.
 
   return grouped;
+}
+
+// ─── Weekly calendar (full list per day) ───────────────────────────────────
+
+export type WeekDay = (typeof WEEK_DAYS)[number];
+
+/** One entry of the `schedule` map returned by GET /anime/weekly-airing (JST). */
+export interface WeeklyAiringSlot {
+  day: string;
+  time: string | null;
+  /** true when the day was derived from the premiere date (no broadcast slot). */
+  approximate: boolean;
+  mediaType?: string;
+}
+
+export interface CalendarEntry {
+  anime: Anime;
+  day: WeekDay;
+  /** Local time, or null when the slot has no known time. */
+  time: string | null;
+  approximate: boolean;
+  mediaType?: string;
+}
+
+const DAY_BY_JST_NAME = new Map<string, WeekDay>(WEEK_DAYS.map((day) => [day.toLowerCase(), day]));
+
+export function getViewerTimezone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+}
+
+export function getTodayName(): WeekDay {
+  const name = new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(new Date());
+  return (WEEK_DAYS as readonly string[]).includes(name) ? (name as WeekDay) : 'Monday';
+}
+
+/**
+ * Places every anime on the viewer's local weekday. The input order (most
+ * popular first) is kept inside each day. Exact slots are converted from JST;
+ * entries without a time stay on their JST day.
+ */
+export function buildWeekCalendar(
+  animes: Anime[],
+  schedule: Record<string, WeeklyAiringSlot> = {},
+): Map<WeekDay, CalendarEntry[]> {
+  const week = new Map<WeekDay, CalendarEntry[]>(WEEK_DAYS.map((day) => [day, []]));
+
+  for (const anime of animes) {
+    const slot = schedule[String(anime.malId)];
+
+    if (!slot) {
+      // Older API without the schedule map: fall back to the broadcast object.
+      const local = getLocalBroadcastInfo(anime);
+      if (local) week.get(local.day)?.push({ anime, day: local.day, time: local.time, approximate: false });
+      continue;
+    }
+
+    const local = slot.time ? convertJstSlot(slot.day, slot.time) : null;
+    if (local) {
+      week.get(local.day)?.push({
+        anime,
+        day: local.day,
+        time: local.time,
+        approximate: slot.approximate,
+        mediaType: slot.mediaType,
+      });
+      continue;
+    }
+
+    const day = DAY_BY_JST_NAME.get(slot.day.toLowerCase());
+    if (!day) continue;
+    week.get(day)?.push({ anime, day, time: null, approximate: slot.approximate, mediaType: slot.mediaType });
+  }
+
+  return week;
 }

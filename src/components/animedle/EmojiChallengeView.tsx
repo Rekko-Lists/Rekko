@@ -13,10 +13,10 @@ function resolveEmojis(data: { emojis?: string[] }): string[] {
 }
 
 const styles = {
-  wrapper: 'flex flex-col items-center justify-center h-full gap-4 relative z-10',
-  prompt: 'text-sm text-white/70 font-medium uppercase tracking-widest',
-  emojiRow: 'flex items-center justify-center gap-3 flex-wrap',
-  emoji: 'text-5xl select-none animate-bounce',
+  wrapper: 'flex flex-col items-center justify-center h-full gap-4 px-4 text-center relative z-10',
+  prompt: 'text-sm text-white/70',
+  emojiRow: 'flex items-center justify-center gap-2 flex-wrap sm:gap-3',
+  emoji: 'text-4xl select-none animate-bounce motion-reduce:animate-none sm:text-5xl',
 };
 
 export default function EmojiChallengeView({ data }: Props) {
@@ -24,7 +24,7 @@ export default function EmojiChallengeView({ data }: Props) {
 
   return (
     <div className={styles.wrapper}>
-      <p className={styles.prompt}>¿Qué anime representan estos emojis?</p>
+      <p className={styles.prompt}>Which anime do these emojis describe?</p>
       <div className={styles.emojiRow}>
         {emojis.map((emoji, i) => (
           <span

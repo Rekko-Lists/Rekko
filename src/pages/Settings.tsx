@@ -1,47 +1,57 @@
 import { useState, useEffect } from 'react';
-import { Edit, Lock, Settings as SettingsIcon, CheckCircle, XCircle } from 'lucide-react';
-import Button from '@/components/ui/common/Button';
+import { CheckCircle, Lock, Palette, Plus, Settings as SettingsIcon, X, XCircle } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { authService } from '@/lib/authService';
 import { saveTheme } from '@/lib/theme';
 import type { SocialLink } from '@/lib/authService';
 import { extractApiError } from '@/lib/apiErrors';
 import { logger } from '@/lib/logger';
+import { useSeasonalDecorPref } from '@/lib/seasonal';
 import ImageUploadModal from '@/components/ui/profile/ImageUploadModal';
+import {
+  SettingsRow,
+  SettingsSection,
+  SettingsToggleRow,
+  type Feedback,
+} from '@/components/ui/settings/SettingsKit';
 import Seo from '@/components/seo/Seo';
 import { seoPages } from '@/components/seo/pages';
 
 const PLATFORMS = ['twitter', 'instagram', 'github', 'youtube', 'twitch', 'linkedin', 'discord', 'tiktok'];
 
-const styles = {
-  // Movil: sidebar pasa a ser una barra horizontal superior; avatar baja al final
-  page:        'flex flex-col font-gabarito min-h-full md:flex-row lg:ml-[6%] lg:mr-[6%]',
-  sidebar:     'w-full flex-shrink-0 border-b-[1.5px] border-border py-3 px-4 flex flex-row gap-5 overflow-x-auto md:w-[230px] md:flex-col md:gap-4 md:border-b-0 md:border-r-[1.5px] md:py-8 md:px-6',
-  sideItem:    'flex flex-shrink-0 items-center gap-2 text-sm cursor-pointer text-text-secondary hover:text-text-main transition-colors whitespace-nowrap',
-  sideActive:  'flex flex-shrink-0 items-center gap-2 text-sm cursor-pointer text-text-main font-semibold whitespace-nowrap',
-  content:     'flex-1 px-4 py-6 flex flex-col-reverse gap-8 md:px-10 md:py-8 lg:flex-row lg:gap-10',
-  mainCol:     'flex-1 flex flex-col gap-8 min-w-0',
-  section:     'flex flex-col gap-4',
-  sectionHead: 'text-[24px] font-semibold text-text-main border-b-2 border-primary pb-1 w-fit md:text-[28px]',
-  label:       'text-sm font-semibold text-text-main',
-  sublabel:    'text-xs text-text-muted',
-  input:       'w-full max-w-[200px] h-[32px] border border-border rounded-[5px] px-3 text-sm text-text-main bg-surface focus:outline-none focus:border-text-secondary',
-  inputMd:     'w-full max-w-[260px] h-[32px] border border-border rounded-[5px] px-3 text-sm text-text-main bg-surface focus:outline-none focus:border-text-secondary',
-  textarea:    'w-full max-w-[400px] h-[110px] border border-border rounded-[5px] px-3 py-2 text-sm text-text-main bg-surface resize-none focus:outline-none focus:border-text-secondary placeholder:text-text-muted',
-  linkInput:   'flex-1 min-w-0 h-[28px] border border-border rounded-[5px] px-3 text-sm text-text-main bg-surface focus:outline-none',
-  selectSmall: 'h-[28px] border border-border rounded-[5px] px-2 text-sm text-text-main bg-surface focus:outline-none capitalize',
-  addLink:     'text-sm text-primary cursor-pointer hover:underline',
-  secRow:      'border border-border rounded-[5px] px-4 py-3 flex items-center justify-between gap-3 text-sm text-text-main',
-  changeBtn:   'shrink-0 text-sm text-primary cursor-pointer hover:underline',
-  avatarCol:   'flex flex-col items-center gap-3 lg:items-center',
-  avatarCirc:  'w-[140px] h-[140px] rounded-full bg-border-light overflow-hidden md:w-[174px] md:h-[174px]',
-  editBtn:     'flex items-center gap-1 text-sm cursor-pointer text-text-secondary hover:text-primary transition-colors border border-border rounded-[5px] px-3 py-1',
-  feedback:    'text-xs mt-1',
-  ok:          'text-status-green',
-  err:         'text-status-red',
-};
+const BIO_ID = 'settings-bio';
+const USERNAME_ID = 'settings-username';
+const EMAIL_ID = 'settings-new-email';
 
-type Section = 'general' | 'security';
+type Section = 'general' | 'appearance' | 'security';
+type Action = 'username' | 'bio' | 'links' | 'email' | 'verify' | 'password';
+
+const SECTIONS: { id: Section; label: string; icon: React.ElementType }[] = [
+  { id: 'general',    label: 'General',    icon: SettingsIcon },
+  { id: 'appearance', label: 'Appearance', icon: Palette },
+  { id: 'security',   label: 'Security',   icon: Lock },
+];
+
+const styles = {
+  page:       'mx-auto w-full max-w-[1020px] px-4 py-6 font-gabarito md:py-8 lg:px-6',
+  layout:     'mt-5 flex flex-col gap-4 md:flex-row md:items-start md:gap-8',
+  // Mobile: one scrollable row of tabs. Desktop: a column that stays in view.
+  nav:        '-mx-4 flex flex-none gap-1.5 overflow-x-auto px-4 md:sticky md:top-[calc(var(--header-height,0px)+24px)] md:mx-0 md:w-[190px] md:flex-col md:gap-0.5 md:overflow-visible md:px-0',
+  navItem:    'flex h-10 flex-none items-center gap-2 whitespace-nowrap rounded-btn border-[1.5px] border-transparent px-3 text-sm text-text-secondary transition-colors hover:text-text-main md:h-9',
+  navActive:  'flex h-10 flex-none items-center gap-2 whitespace-nowrap rounded-btn border-[1.5px] border-border bg-surface px-3 text-sm font-medium text-text-main md:h-9',
+  content:    'flex min-w-0 flex-1 flex-col gap-4',
+  inline:     'flex w-full flex-wrap items-center gap-2',
+  input:      'rk-input h-10 max-w-[280px] text-base sm:h-9 sm:text-sm',
+  textarea:   'rk-input h-[110px] max-w-[460px] resize-none py-2 text-base leading-snug sm:text-sm',
+  linkRow:    'flex w-full max-w-[460px] items-center gap-2',
+  select:     'rk-input h-10 w-[118px] flex-none px-2 capitalize sm:h-9',
+  linkInput:  'rk-input h-10 min-w-0 flex-1 text-base sm:h-9 sm:text-sm',
+  iconBtn:    'rk-btn-ghost h-10 w-10 flex-none px-0 sm:h-9 sm:w-9',
+  avatar:     'flex h-[72px] w-[72px] flex-none items-center justify-center overflow-hidden rounded-full bg-border-light',
+  value:      'min-w-0 break-all text-sm text-text-main',
+  statusOk:   'flex items-center gap-1.5 text-sm text-status-green',
+  statusBad:  'flex items-center gap-1.5 text-sm text-text-main',
+};
 
 export default function Settings() {
   const { user, setUser } = useAuthStore();
@@ -49,6 +59,20 @@ export default function Settings() {
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
   const [themeSaving, setThemeSaving] = useState(false);
   const [themeError, setThemeError] = useState('');
+  const [seasonalDecor, setSeasonalDecor] = useSeasonalDecorPref();
+
+  // Which requests are in flight, to disable their button and relabel it.
+  const [busy, setBusy] = useState<Partial<Record<Action, boolean>>>({});
+
+  async function run(action: Action, task: () => Promise<void>) {
+    if (busy[action]) return;
+    setBusy(prev => ({ ...prev, [action]: true }));
+    try {
+      await task();
+    } finally {
+      setBusy(prev => ({ ...prev, [action]: false }));
+    }
+  }
 
   async function changeTheme(dark: boolean) {
     if (!user || themeSaving) return;
@@ -70,27 +94,26 @@ export default function Settings() {
 
   // Username change
   const [newUsername, setNewUsername] = useState('');
-  const [usernameMsg, setUsernameMsg] = useState<{ text: string; ok: boolean } | null>(null);
-  const [usernameOpen, setUsernameOpen] = useState(false);
+  const [usernameMsg, setUsernameMsg] = useState<Feedback | null>(null);
 
   // Bio
   const [bio, setBio] = useState('');
-  const [bioMsg, setBioMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [bioMsg, setBioMsg] = useState<Feedback | null>(null);
 
   // Social links
   const [links, setLinks] = useState<SocialLink[]>([{ name: '', url: '' }]);
-  const [linksMsg, setLinksMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [linksMsg, setLinksMsg] = useState<Feedback | null>(null);
 
   // Email change
   const [newEmail, setNewEmail] = useState('');
-  const [emailMsg, setEmailMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [emailMsg, setEmailMsg] = useState<Feedback | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
 
   // Email verification
-  const [verifyMsg, setVerifyMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [verifyMsg, setVerifyMsg] = useState<Feedback | null>(null);
 
   // Password reset
-  const [passwordMsg, setPasswordMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [passwordMsg, setPasswordMsg] = useState<Feedback | null>(null);
 
   // Profile image upload modal
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
@@ -118,8 +141,7 @@ export default function Settings() {
     try {
       await authService.changeUsername(user.username, user.email, newUsername.trim());
       setUser({ ...user, username: newUsername.trim() });
-      setUsernameMsg({ text: 'Username updated!', ok: true });
-      setUsernameOpen(false);
+      setUsernameMsg({ text: 'Username updated.', ok: true });
       setNewUsername('');
     } catch (err: unknown) {
       setUsernameMsg({ text: extractApiError(err, 'Failed to update username.'), ok: false });
@@ -130,7 +152,7 @@ export default function Settings() {
     if (!user) return;
     try {
       await authService.updateProfile(user.username, { biography: bio });
-      setBioMsg({ text: 'Bio saved!', ok: true });
+      setBioMsg({ text: 'Bio saved.', ok: true });
     } catch (err: unknown) {
       setBioMsg({ text: extractApiError(err, 'Failed to save bio.'), ok: false });
     }
@@ -141,7 +163,7 @@ export default function Settings() {
     const validLinks = links.filter(l => l.name && l.url.trim());
     try {
       await authService.updateSocialAccounts(user.username, validLinks);
-      setLinksMsg({ text: 'Social links saved!', ok: true });
+      setLinksMsg({ text: 'Social links saved.', ok: true });
     } catch (err: unknown) {
       setLinksMsg({ text: extractApiError(err, 'Failed to save links.'), ok: false });
     }
@@ -173,10 +195,15 @@ export default function Settings() {
     if (!user) return;
     try {
       await authService.requestEmailVerification(user.username);
-      setVerifyMsg({ text: 'Verification email sent! Check your inbox.', ok: true });
+      setVerifyMsg({ text: 'Verification email sent. Check your inbox.', ok: true });
     } catch (err: unknown) {
       setVerifyMsg({ text: extractApiError(err, 'Failed to send verification email.'), ok: false });
     }
+  }
+
+  function updateLink(index: number, patch: Partial<SocialLink>) {
+    setLinks(prev => prev.map((v, j) => (j === index ? { ...v, ...patch } : v)));
+    setLinksMsg(null);
   }
 
   return (
@@ -187,212 +214,260 @@ export default function Settings() {
         canonicalPath={seoPages.settings.path}
         noindex={seoPages.settings.noindex}
       />
-      {/* Sidebar */}
-      <aside className={styles.sidebar}>
-        <button className={section === 'general' ? styles.sideActive : styles.sideItem} onClick={() => setSection('general')}>
-          <SettingsIcon size={18} /> General Settings
-        </button>
-        <button className={section === 'security' ? styles.sideActive : styles.sideItem} onClick={() => setSection('security')}>
-          <Lock size={18} /> Security & Login
-        </button>
-      </aside>
 
-      {/* Content */}
-      <div className={styles.content}>
-        <div className={styles.mainCol}>
+      <h1 className="rk-heading">Settings</h1>
 
+      <div className={styles.layout}>
+        <nav className={styles.nav} aria-label="Settings sections">
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={section === id ? styles.navActive : styles.navItem}
+              aria-current={section === id ? 'page' : undefined}
+              onClick={() => setSection(id)}
+            >
+              <Icon size={16} /> {label}
+            </button>
+          ))}
+        </nav>
+
+        <div className={styles.content}>
           {section === 'general' && (
-            <>
-              {/* Account section */}
-              <div className={styles.section}>
-                <h2 className={styles.sectionHead}>Account</h2>
-
-                {/* Username */}
-                <div className="flex flex-col gap-1">
-                  <span className={styles.label}>Change Username</span>
-                  <span className={styles.sublabel}>Current: @{user?.username}</span>
-                  {usernameOpen ? (
-                    <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <input
-                        className={styles.input}
-                        placeholder="New username"
-                        value={newUsername}
-                        onChange={e => { setNewUsername(e.target.value); setUsernameMsg(null); }}
-                      />
-                      <Button variant="amber" onClick={handleChangeUsername}>Save</Button>
-                      <button className="text-xs text-text-muted hover:text-text-main" onClick={() => { setUsernameOpen(false); setUsernameMsg(null); }}>Cancel</button>
-                    </div>
-                  ) : (
-                    <Button variant="amber" className="mt-1 w-fit" onClick={() => setUsernameOpen(true)}>Change Username</Button>
-                  )}
-                  {usernameMsg && (
-                    <p className={`${styles.feedback} ${usernameMsg.ok ? styles.ok : styles.err}`}>
-                      {usernameMsg.text}
-                    </p>
-                  )}
-                </div>
-
-                {/* Bio */}
-                <div className="flex flex-col gap-1">
-                  <span className={styles.label}>Bio</span>
-                  <textarea
-                    className={styles.textarea}
-                    placeholder="Write your personal bio"
-                    value={bio}
-                    onChange={e => { setBio(e.target.value); setBioMsg(null); }}
-                  />
-                  <Button variant="amber" className="w-fit" onClick={handleSaveBio}>Save Bio</Button>
-                  {bioMsg && (
-                    <p className={`${styles.feedback} ${bioMsg.ok ? styles.ok : styles.err}`}>
-                      {bioMsg.text}
-                    </p>
-                  )}
-                </div>
-
-                {/* Social links */}
-                <div className="flex flex-col gap-2">
-                  <span className={styles.label}>Social links</span>
-                  {links.map((l, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <select
-                        className={styles.selectSmall}
-                        value={l.name}
-                        onChange={e => setLinks(prev => prev.map((v, j) => j === i ? { ...v, name: e.target.value } : v))}
-                      >
-                        <option value="">Platform</option>
-                        {PLATFORMS.map(p => (
-                          <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
-                        ))}
-                      </select>
-                      <input
-                        className={styles.linkInput}
-                        placeholder="https://..."
-                        value={l.url}
-                        onChange={e => setLinks(prev => prev.map((v, j) => j === i ? { ...v, url: e.target.value } : v))}
-                      />
-                      {links.length > 1 && (
-                        <button
-                          className="text-xs text-text-muted hover:text-status-red transition-colors"
-                          onClick={() => setLinks(prev => prev.filter((_, j) => j !== i))}
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  <div className="flex items-center gap-4">
-                    <span className={styles.addLink} onClick={() => setLinks(prev => [...prev, { name: '', url: '' }])}>+ add</span>
+            <SettingsSection title="General">
+              <SettingsRow label="Profile picture" help="Shown on your profile, posts and comments.">
+                <div className="flex items-center gap-4">
+                  <div className={styles.avatar}>
+                    {user?.profileImage
+                      ? <img src={user.profileImage} alt="Profile" className="h-full w-full object-cover" />
+                      : <span className="text-2xl font-medium text-text-secondary">{user?.username?.[0]?.toUpperCase() ?? '?'}</span>
+                    }
                   </div>
-                  <Button variant="amber" className="w-fit" onClick={handleSaveLinks}>Save Links</Button>
-                  {linksMsg && (
-                    <p className={`${styles.feedback} ${linksMsg.ok ? styles.ok : styles.err}`}>
-                      {linksMsg.text}
-                    </p>
-                  )}
+                  <button type="button" className="rk-btn" onClick={() => setAvatarModalOpen(true)}>
+                    Change picture
+                  </button>
                 </div>
-              </div>
+              </SettingsRow>
 
-              {/* Email verification */}
-              {user && !user.emailVerified && (
-                <div className={styles.section}>
-                  <h2 className={styles.sectionHead}>Email Verification</h2>
-                  <div className="flex items-center gap-3">
-                    <XCircle size={18} className="text-status-red flex-shrink-0" />
-                    <span className="text-sm text-text-main">Your email is not verified.</span>
-                  </div>
-                  <Button variant="amber" className="w-fit" onClick={handleVerifyEmail}>
-                    Verify email address
-                  </Button>
-                  {verifyMsg && (
-                    <p className={`${styles.feedback} ${verifyMsg.ok ? styles.ok : styles.err}`}>
-                      {verifyMsg.text}
-                    </p>
-                  )}
-                </div>
-              )}
-              {user?.emailVerified && (
-                <div className="flex items-center gap-2 text-sm text-status-green">
-                  <CheckCircle size={16} /> Email verified
-                </div>
-              )}
-              <div className={styles.section}>
-                <h2 className={styles.sectionHead}>Appearance</h2>
-                <label className="flex items-center gap-3 text-sm text-text-main cursor-pointer w-fit">
+              <SettingsRow
+                label="Username"
+                htmlFor={USERNAME_ID}
+                help={<>Current: @{user?.username}</>}
+                feedback={usernameMsg}
+              >
+                <form
+                  className={styles.inline}
+                  onSubmit={e => { e.preventDefault(); void run('username', handleChangeUsername); }}
+                >
                   <input
-                    type="checkbox"
-                    role="switch"
-                    checked={darkMode}
-                    disabled={themeSaving}
-                    onChange={e => changeTheme(e.target.checked)}
-                    className="toggle toggle-primary"
+                    id={USERNAME_ID}
+                    className={styles.input}
+                    placeholder="New username"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={newUsername}
+                    onChange={e => { setNewUsername(e.target.value); setUsernameMsg(null); }}
                   />
-                  Dark mode
-                </label>
-                {themeError && <p role="alert" className={`${styles.feedback} ${styles.err}`}>{themeError}</p>}
-              </div>
-            </>
+                  <button
+                    type="submit"
+                    className="rk-btn-amber"
+                    disabled={busy.username || !newUsername.trim()}
+                  >
+                    {busy.username ? 'Saving…' : 'Save'}
+                  </button>
+                </form>
+              </SettingsRow>
+
+              <SettingsRow label="Bio" htmlFor={BIO_ID} help="A few lines about you, shown on your profile." feedback={bioMsg}>
+                <textarea
+                  id={BIO_ID}
+                  className={styles.textarea}
+                  placeholder="Write your personal bio"
+                  value={bio}
+                  onChange={e => { setBio(e.target.value); setBioMsg(null); }}
+                />
+                <button
+                  type="button"
+                  className="rk-btn-amber"
+                  disabled={busy.bio}
+                  onClick={() => void run('bio', handleSaveBio)}
+                >
+                  {busy.bio ? 'Saving…' : 'Save bio'}
+                </button>
+              </SettingsRow>
+
+              <SettingsRow
+                label="Social links"
+                help="Rows without a platform or a URL are not saved."
+                feedback={linksMsg}
+              >
+                {links.map((l, i) => (
+                  <div key={i} className={styles.linkRow}>
+                    <select
+                      className={styles.select}
+                      aria-label={`Platform for link ${i + 1}`}
+                      value={l.name}
+                      onChange={e => updateLink(i, { name: e.target.value })}
+                    >
+                      <option value="">Platform</option>
+                      {PLATFORMS.map(p => (
+                        <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
+                      ))}
+                    </select>
+                    <input
+                      className={styles.linkInput}
+                      type="url"
+                      inputMode="url"
+                      aria-label={`URL for link ${i + 1}`}
+                      placeholder="https://..."
+                      value={l.url}
+                      onChange={e => updateLink(i, { url: e.target.value })}
+                    />
+                    {links.length > 1 && (
+                      <button
+                        type="button"
+                        className={styles.iconBtn}
+                        aria-label={`Remove link ${i + 1}`}
+                        onClick={() => { setLinks(prev => prev.filter((_, j) => j !== i)); setLinksMsg(null); }}
+                      >
+                        <X size={16} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <div className={styles.inline}>
+                  <button
+                    type="button"
+                    className="rk-btn"
+                    onClick={() => setLinks(prev => [...prev, { name: '', url: '' }])}
+                  >
+                    <Plus size={16} /> Add link
+                  </button>
+                  <button
+                    type="button"
+                    className="rk-btn-amber"
+                    disabled={busy.links}
+                    onClick={() => void run('links', handleSaveLinks)}
+                  >
+                    {busy.links ? 'Saving…' : 'Save links'}
+                  </button>
+                </div>
+              </SettingsRow>
+            </SettingsSection>
+          )}
+
+          {section === 'appearance' && (
+            <SettingsSection title="Appearance">
+              <SettingsToggleRow
+                id="settings-dark-mode"
+                label="Dark mode"
+                help="Saved to your account and used on every device."
+                checked={darkMode}
+                disabled={themeSaving}
+                feedback={themeError ? { text: themeError, ok: false } : null}
+                onChange={dark => void changeTheme(dark)}
+              />
+              <SettingsToggleRow
+                id="settings-seasonal"
+                label="Seasonal decorations"
+                help="Lights, snow and a hat on the logo during December. Saved on this device."
+                checked={seasonalDecor}
+                onChange={setSeasonalDecor}
+              />
+            </SettingsSection>
           )}
 
           {section === 'security' && (
-            <div className={styles.section}>
-              <h2 className={styles.sectionHead}>Security</h2>
-
-              {/* Email */}
-              <div className="flex flex-col gap-1">
-                <div className={styles.secRow}>
-                  <span className="min-w-0 break-all">Email — <span className="text-text-muted">{user?.email}</span></span>
-                  <button className={styles.changeBtn} onClick={() => { setEmailOpen(v => !v); setEmailMsg(null); }}>
-                    Change
-                  </button>
+            <SettingsSection title="Security">
+              <SettingsRow
+                label="Email"
+                help="Changing it sends a confirmation to your current address."
+                htmlFor={emailOpen ? EMAIL_ID : undefined}
+                feedback={emailMsg}
+              >
+                <div className={styles.inline}>
+                  <span className={styles.value}>{user?.email}</span>
+                  {!emailOpen && (
+                    <button
+                      type="button"
+                      className="rk-btn"
+                      onClick={() => { setEmailOpen(true); setEmailMsg(null); }}
+                    >
+                      Change
+                    </button>
+                  )}
                 </div>
                 {emailOpen && (
-                  <div className="flex items-center gap-2 px-4 pb-2 flex-wrap">
+                  <form
+                    className={styles.inline}
+                    onSubmit={e => { e.preventDefault(); void run('email', handleChangeEmail); }}
+                  >
                     <input
-                      className={styles.inputMd}
+                      id={EMAIL_ID}
+                      className={styles.input}
                       type="email"
+                      autoComplete="email"
                       placeholder="New email address"
                       value={newEmail}
                       onChange={e => { setNewEmail(e.target.value); setEmailMsg(null); }}
                     />
-                    <Button variant="amber" onClick={handleChangeEmail}>Send confirmation</Button>
-                  </div>
+                    <button
+                      type="submit"
+                      className="rk-btn-amber"
+                      disabled={busy.email || !newEmail.trim()}
+                    >
+                      {busy.email ? 'Sending…' : 'Send confirmation'}
+                    </button>
+                    <button
+                      type="button"
+                      className="rk-btn-ghost"
+                      onClick={() => { setEmailOpen(false); setEmailMsg(null); }}
+                    >
+                      Cancel
+                    </button>
+                  </form>
                 )}
-                {emailMsg && (
-                  <p className={`${styles.feedback} px-4 ${emailMsg.ok ? styles.ok : styles.err}`}>
-                    {emailMsg.text}
+              </SettingsRow>
+
+              <SettingsRow label="Email verification" feedback={verifyMsg}>
+                {user?.emailVerified ? (
+                  <p className={styles.statusOk}>
+                    <CheckCircle size={16} /> Email verified
                   </p>
+                ) : (
+                  <>
+                    <p className={styles.statusBad}>
+                      <XCircle size={16} className="flex-none text-status-red" /> Your email is not verified.
+                    </p>
+                    <button
+                      type="button"
+                      className="rk-btn-amber"
+                      disabled={busy.verify}
+                      onClick={() => void run('verify', handleVerifyEmail)}
+                    >
+                      {busy.verify ? 'Sending…' : 'Verify email address'}
+                    </button>
+                  </>
                 )}
-              </div>
+              </SettingsRow>
 
-              {/* Password — sends a reset email */}
-              <div className={styles.secRow}>
-                <span>Password</span>
-                <button className={styles.changeBtn} onClick={handleForgotPassword}>
-                  Send reset email
+              <SettingsRow
+                label="Password"
+                help="We email you a link to set a new one."
+                feedback={passwordMsg}
+              >
+                <button
+                  type="button"
+                  className="rk-btn"
+                  disabled={busy.password}
+                  onClick={() => void run('password', handleForgotPassword)}
+                >
+                  {busy.password ? 'Sending…' : 'Send reset email'}
                 </button>
-              </div>
-              {passwordMsg && (
-                <p className={`${styles.feedback} px-4 ${passwordMsg.ok ? styles.ok : styles.err}`}>
-                  {passwordMsg.text}
-                </p>
-              )}
-            </div>
+              </SettingsRow>
+            </SettingsSection>
           )}
-
-        </div>
-
-        {/* Avatar col */}
-        <div className={styles.avatarCol}>
-          <p className="text-sm font-semibold text-text-main self-start">Profile Picture</p>
-          <div className={styles.avatarCirc}>
-            {user?.profileImage
-              ? <img src={user.profileImage} alt="Profile" className="w-full h-full object-cover" />
-              : <span className="text-3xl font-semibold text-text-secondary">{user?.username?.[0]?.toUpperCase() ?? '?'}</span>
-            }
-          </div>
-          <button className={styles.editBtn} onClick={() => setAvatarModalOpen(true)}>
-            <Edit size={14} /> Edit
-          </button>
         </div>
       </div>
 

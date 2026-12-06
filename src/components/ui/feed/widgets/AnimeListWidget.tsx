@@ -13,14 +13,14 @@ interface Props {
 }
 
 const styles = {
-  list: "flex flex-col gap-2",
-  row: "flex items-center gap-2 text-left hover:text-primary transition-colors",
-  cover: "h-[50px] w-[35px] flex-shrink-0 rounded-[3px] object-cover bg-gradient-to-br from-slate-400 to-slate-700",
-  rank: "w-4 text-xs font-semibold text-primary",
+  list: "flex flex-col",
+  row: "group flex items-center gap-2.5 border-t border-border-light py-2 text-left first:border-0 first:pt-0",
+  cover: "rk-cover h-[54px] w-[38px] flex-shrink-0 rounded-[3px]",
+  rank: "w-4 text-[13px] font-semibold text-text-muted",
   body: "min-w-0 flex-1",
-  title: "text-xs text-text-main leading-snug line-clamp-2",
-  meta: "mt-0.5 text-[10px] text-text-muted",
-  empty: "text-xs text-text-muted",
+  title: "line-clamp-2 text-[13px] leading-snug text-text-main group-hover:text-primary",
+  meta: "mt-0.5 block text-[11px] text-text-muted",
+  empty: "text-[13px] text-text-muted",
 };
 
 function formatJstTimeToLocal(value?: string): string | null {
@@ -68,7 +68,7 @@ export default function AnimeListWidget({ title, load, onViewMore, showBroadcast
   return (
     <FeedWidgetCard title={title} onViewMore={onViewMore} flat={flat}>
       {animes.length === 0 ? (
-        <p className={styles.empty}>No animes found.</p>
+        <p className={styles.empty}>Nothing here yet.</p>
       ) : (
         <div className={styles.list}>
           {animes.map((anime, index) => (
@@ -85,11 +85,11 @@ export default function AnimeListWidget({ title, load, onViewMore, showBroadcast
                 <div className={styles.cover} />
               )}
               <span className={styles.body}>
-                <span className={styles.title}>{anime.name}</span>
+                <span className={`${styles.title} block`}>{anime.name}</span>
                 <span className={styles.meta}>
                   {showBroadcastTime
                     ? formatJstTimeToLocal(anime.broadcast?.startTime) ?? "Time TBA"
-                    : `Score ${anime.malMean || anime.mean || "TBA"}`}
+                    : anime.malMean || anime.mean ? `★ ${(anime.malMean || anime.mean).toFixed(2)}` : "Not rated yet"}
                 </span>
               </span>
             </button>

@@ -1,4 +1,5 @@
 import { FormEvent, useRef, useState, type RefObject, type UIEvent } from "react";
+import RoleTag from "@/components/ui/common/RoleTag";
 import { Heart } from "lucide-react";
 import { Link } from "react-router-dom";
 import Avatar from "@/components/ui/common/Avatar";
@@ -138,6 +139,7 @@ function CommentRow({
           >
             {comment.user?.username ?? "Deleted user"}
           </Link>
+          <RoleTag role={comment.user?.role} />
         </div>
         <p className={isNested ? styles.commentMessageNested : styles.commentMessage}>{comment.message}</p>
         <div className={isNested ? styles.commentActionsNested : styles.commentActions}>

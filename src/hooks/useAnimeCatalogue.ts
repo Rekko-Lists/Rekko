@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Anime, AnimePagination } from "@/types/anime.ts";
 import { getAnimes, type GetAnimesParams } from "@/lib/animeService.ts";
 import { extractApiError } from "@/lib/apiErrors";
@@ -10,12 +10,24 @@ interface State {
   error: string | null;
 }
 
-export function useAnimeCatalogue(initialParams: GetAnimesParams = {}) {
-  const [params, setParams] = useState<GetAnimesParams>({
-    page: 1,
-    limit: 110,
-    ...initialParams,
-  });
+/**
+ * Fetches the catalogue for the given params. The params are controlled by
+ * the caller (the page derives them from the URL), so there is no internal
+ * copy to keep in sync.
+ *
+ * - `params === null` skips the request (e.g. page size not measured yet).
+ * - Changes after the first request are debounced by `debounceMs`, so a burst
+ *   of filter clicks only hits the API once.
+ * - The previous results stay in `animes` while a new request is loading, so
+ *   the grid can dim instead of collapsing.
+ */
+export function useAnimeCatalogue(
+  params: GetAnimesParams | null,
+  debounceMs = 0,
+) {
+  const key = params ? JSON.stringify(params) : null;
+  const [nonce, setNonce] = useState(0);
+  const hasRequested = useRef(false);
 
   const [state, setState] = useState<State>({
     animes: [],
@@ -25,42 +37,44 @@ export function useAnimeCatalogue(initialParams: GetAnimesParams = {}) {
   });
 
   useEffect(() => {
-    const controller = new AbortController();
+    if (!key) return;
 
+    const controller = new AbortController();
     setState((prev) => ({ ...prev, loading: true, error: null }));
 
-    getAnimes(params, controller.signal)
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        setState({
-          animes: data.animes,
-          pagination: data.pagination,
-          loading: false,
-          error: null,
+    const run = () => {
+      getAnimes(JSON.parse(key) as GetAnimesParams, controller.signal)
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          setState({
+            animes: data.animes,
+            pagination: data.pagination,
+            loading: false,
+            error: null,
+          });
+        })
+        .catch((err) => {
+          if (controller.signal.aborted) return;
+          setState({
+            animes: [],
+            pagination: null,
+            loading: false,
+            error: extractApiError(err),
+          });
         });
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        setState((prev) => ({
-          ...prev,
-          loading: false,
-          error: extractApiError(err),
-        }));
-      });
+    };
 
-    return () => controller.abort();
-  }, [params]);
+    const wait = hasRequested.current ? debounceMs : 0;
+    hasRequested.current = true;
+    const timer = window.setTimeout(run, wait);
 
-  const setPage  = (page: number)  => setParams((prev) => ({ ...prev, page }));
-  const setLimit = (limit: number) => setParams((prev) => ({ ...prev, limit }));
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [key, nonce, debounceMs]);
 
-  const setFilters = (filters: GetAnimesParams["filters"]) =>
-    setParams((prev) => ({ ...prev, page: 1, filters }));
+  const reload = useCallback(() => setNonce((n) => n + 1), []);
 
-  // Resetea todos los params de una vez (sort + filters) con una sola llamada.
-  // Usar esto al cambiar de tab para no disparar dos efectos seguidos.
-  const resetParams = (overrides: Partial<GetAnimesParams> = {}) =>
-    setParams({ page: 1, limit: 110, ...overrides });
-
-  return { ...state, params, setPage, setLimit, setFilters, resetParams };
+  return { ...state, reload };
 }

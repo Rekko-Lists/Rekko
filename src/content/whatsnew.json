@@ -1,0 +1,37 @@
+[
+  {
+    "id": "2026-12-v2",
+    "date": "2026-12-06",
+    "title": "Rekko has a new look",
+    "items": [
+      {
+        "title": "Redesigned feed",
+        "description": "Recommendations and regular posts now have their own layouts.",
+        "link": "/feed"
+      },
+      {
+        "title": "New anime catalogue",
+        "description": "Sort and filter the full catalogue by genre, score, type, season and year.",
+        "link": "/animes"
+      },
+      {
+        "title": "Weekly calendar",
+        "description": "See every anime airing on each day of the week.",
+        "link": "/explore"
+      },
+      {
+        "title": "Anime news",
+        "description": "Headlines from MyAnimeList, next to your feed."
+      },
+      {
+        "title": "Refreshed settings",
+        "description": "Profile, appearance and security are easier to find and edit.",
+        "link": "/settings"
+      },
+      {
+        "title": "Faster images",
+        "description": "Covers and post images load at the size your screen needs."
+      }
+    ]
+  }
+]

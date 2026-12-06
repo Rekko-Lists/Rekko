@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { isStaff } from '@/lib/roles';
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@/hooks/useMediaQuery";
 import PostCard from "@/components/ui/feed/PostCard";
-import AnimeNewsCard from "@/components/ui/feed/AnimeNewsCard";
+import NewsWidget from "@/components/ui/feed/widgets/NewsWidget";
+import Avatar from "@/components/ui/common/Avatar";
+import { usePostComposer } from "@/store/usePostComposer";
 import ReputationLeaderboard from "@/components/ui/feed/ReputationLeaderboard";
 import PopularRecommendationsCard from "@/components/ui/feed/PopularRecommendationsCard";
 import SiteLinks from "@/components/ui/common/SiteLinks";
@@ -11,7 +14,6 @@ import type { RecommendationItem } from "@/components/ui/feed/PopularRecommendat
 import type { SiteLinkItem } from "@/components/ui/common/SiteLinks";
 import { useAuthStore } from "@/store/useAuthStore";
 import { extractApiError } from "@/lib/apiErrors";
-import { getLatestAnimeNews, type AnimeNewsItem } from "@/lib/animeNewsService";
 import {
   deletePost,
   getPopularPosts,
@@ -19,6 +21,7 @@ import {
   likePost,
   toFeedPost,
   unlikePost,
+  type PostType,
 } from "@/lib/postService";
 import { getTopReputationUsers } from "@/lib/userService";
 import AnimeListWidget from "@/components/ui/feed/widgets/AnimeListWidget";
@@ -40,7 +43,6 @@ import {
 } from "@/lib/animeService";
 
 const FEED_LIMIT = 10;
-const NEWS_FALLBACK_MAL_IDS = [52991, 5114, 9253, 30276];
 // On mobile a widget is interleaved into the feed after every N posts (Reddit-style)
 const MOBILE_WIDGET_EVERY = 3;
 
@@ -68,13 +70,24 @@ const ADMIN_LINK: SiteLinkItem = {
   href: "/admin",
 };
 
+type FeedFilter = "ALL" | PostType;
+
+const FILTERS: { value: FeedFilter; label: string }[] = [
+  { value: "ALL", label: "Everything" },
+  { value: "RECOMMENDATION", label: "Recommendations" },
+  { value: "POST", label: "Posts" },
+];
+
 const styles = {
-  page: "flex flex-col px-4 font-gabarito min-h-full items-stretch lg:flex-row lg:items-start lg:px-[6%]",
-  sidebar: "flex w-full flex-col gap-4 py-4 lg:sticky lg:top-[136px] lg:max-h-[calc(100vh-148px)] lg:w-[231px] lg:flex-shrink-0 lg:overflow-y-auto lg:py-6",
-  center: "flex-1 flex flex-col gap-4 min-w-0 py-6",
-  divider: "hidden w-[1.5px] bg-black/15 self-stretch mx-5 lg:block",
-  state: "rounded-card border border-border bg-surface px-4 py-6 text-center text-sm text-text-muted",
-  error: "rounded-card border border-status-red/30 bg-surface px-4 py-6 text-center text-sm text-status-red",
+  page: "mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-5 px-3 pb-8 pt-4 font-gabarito lg:grid-cols-[250px_minmax(0,1fr)_280px] lg:gap-6 lg:px-6 lg:pt-5",
+  sidebar: "hidden flex-col gap-4 lg:sticky lg:top-[calc(var(--header-height,70px)+20px)] lg:flex lg:max-h-[calc(100vh-var(--header-height,70px)-32px)] lg:self-start lg:overflow-y-auto",
+  center: "mx-auto flex w-full min-w-0 max-w-[680px] flex-col gap-3",
+  composer: "rk-card flex items-center gap-2.5 p-2.5",
+  composerInput: "h-10 min-w-0 flex-1 cursor-pointer truncate rounded-btn bg-app-bg px-3 text-left text-sm text-text-muted hover:text-text-secondary",
+  filters: "flex items-center gap-1.5 overflow-x-auto",
+  state: "rk-card px-4 py-6 text-center text-sm text-text-muted",
+  error: "rounded-card border-[1.5px] border-status-red/40 bg-surface px-4 py-6 text-center text-sm text-status-red",
+  links: "px-1",
 };
 
 export default function Feed() {
@@ -93,7 +106,9 @@ export default function Feed() {
   const isAuthenticated = Boolean(user);
   const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
-  const [news, setNews] = useState<AnimeNewsItem[]>([]);
+  const [filter, setFilter] = useState<FeedFilter>("ALL");
+  const openComposer = usePostComposer((s) => s.open);
+  const published = usePostComposer((s) => s.published);
   const [leaderboard, setLeaderboard] = useState<
     { rank: number; user: string; hearts: number; avatar?: string }[]
   >([]);
@@ -101,15 +116,6 @@ export default function Feed() {
   const sentinelRef = useRef<HTMLDivElement>(null);
   const loadingPagesRef = useRef(new Set<number>());
   const likingPostsRef = useRef(new Set<string>());
-  const [initialPostsLoaded, setInitialPostsLoaded] = useState(false);
-  // Solo la primera pagina decide las news: asi la paginacion (append) no
-  // cambia la key ni re-dispara el fetch.
-  const newsMalIdsKey = useMemo(() => {
-    const ids = posts
-      .slice(0, FEED_LIMIT)
-      .flatMap((post) => post.relatedAnimes.map((anime) => Number(anime.id)));
-    return [...new Set(ids.filter(Number.isFinite))].slice(0, 4).join(",");
-  }, [posts]);
   const randomWidgetLoaders = useMemo(
     () => [
       {
@@ -166,6 +172,7 @@ export default function Feed() {
             limit: FEED_LIMIT,
             sortField: "createdAt",
             sortOrder: "desc",
+            ...(filter !== "ALL" ? { filters: { "type[eq]": filter } } : {}),
           },
           signal,
         );
@@ -178,17 +185,19 @@ export default function Feed() {
         setHasMore(result.pagination.page < result.pagination.pages);
       } catch (err: unknown) {
         if (signal?.aborted) return;
-        setError(extractApiError(err));
+        // The API answers 404 when a filter matches nothing: that is an empty feed, not a failure.
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 404 && targetPage === 1) setPosts([]);
+        else setError(extractApiError(err));
         setHasMore(false);
       } finally {
         loadingPagesRef.current.delete(targetPage);
         if (!signal?.aborted) {
           setLoading(false);
-          if (targetPage === 1) setInitialPostsLoaded(true);
         }
       }
     },
-    [appendPosts, setHasMore, setLoading, setPosts],
+    [appendPosts, filter, setHasMore, setLoading, setPosts],
   );
 
   useEffect(() => {
@@ -198,7 +207,7 @@ export default function Feed() {
       controller.abort();
       loadingPagesRef.current.delete(1);
     };
-  }, [loadPosts]);
+  }, [loadPosts, published]);
 
   useEffect(() => {
     const element = sentinelRef.current;
@@ -253,29 +262,6 @@ export default function Feed() {
     return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    // Espera a que cargue la primera pagina de posts: evita el doble fetch
-    // (fallback en el mount + refetch al llegar los posts). El fallback solo
-    // se usa si la primera pagina llega sin animes relacionados.
-    if (!initialPostsLoaded) return;
-
-    const controller = new AbortController();
-    const malIds = newsMalIdsKey
-      ? newsMalIdsKey.split(",").map((id) => Number(id))
-      : [];
-    void getLatestAnimeNews(
-      malIds.length > 0 ? malIds : NEWS_FALLBACK_MAL_IDS,
-      5,
-      controller.signal,
-    ).then((items) => {
-      if (!controller.signal.aborted) setNews(items);
-    }).catch(() => {
-      if (!controller.signal.aborted) setNews([]);
-    });
-
-    return () => controller.abort();
-  }, [newsMalIdsKey, initialPostsLoaded]);
-
   async function handleDelete(id: string) {
     const postId = Number(id);
     if (!Number.isFinite(postId)) return;
@@ -312,13 +298,13 @@ export default function Feed() {
     }
   }
 
+  const siteLinks = isStaff(user?.role) ? [...SITE_LINKS, ADMIN_LINK] : SITE_LINKS;
+
   // Mobile: widgets interleaved between posts (Reddit-style), rendered "flat"
   // (no card bg/border — content floats on the page background).
   const mobileWidgets: { key: string; node: ReactNode }[] = [];
   if (isMobile) {
-    if (news.length > 0) {
-      mobileWidgets.push({ key: "news", node: <AnimeNewsCard items={news} flat /> });
-    }
+    mobileWidgets.push({ key: "news", node: <NewsWidget limit={4} flat /> });
     if (randomWidgets[0]) {
       const { key, ...props } = randomWidgets[0];
       mobileWidgets.push({ key, node: <AnimeListWidget {...props} flat /> });
@@ -394,22 +380,41 @@ export default function Feed() {
           ),
         ]}
       />
-      {!isMobile && (
-        <>
-          <aside className={styles.sidebar}>
-            <AnimeNewsCard items={news} />
-            {randomWidgets[0] && (() => {
-              const { key, ...props } = randomWidgets[0];
-              return <AnimeListWidget key={key} {...props} />;
-            })()}
-            <SiteLinks items={user?.role === 'ADMIN' ? [...SITE_LINKS, ADMIN_LINK] : SITE_LINKS} />
-          </aside>
-
-          <div className={styles.divider} />
-        </>
-      )}
+      <aside className={styles.sidebar}>
+        <NewsWidget limit={5} />
+        <div className={styles.links}>
+          <SiteLinks items={siteLinks} />
+        </div>
+      </aside>
 
       <main className={styles.center}>
+        {user && (
+          <div className={styles.composer}>
+            <Avatar src={user.profileImage} username={user.username} size="sm" />
+            <button type="button" className={styles.composerInput} onClick={() => openComposer("POST")}>
+              What are you watching, {user.username}?
+            </button>
+            <button type="button" className="rk-btn-amber" onClick={() => openComposer("RECOMMENDATION")}>
+              Recommend
+            </button>
+          </div>
+        )}
+
+        <div className={styles.filters} role="tablist" aria-label="Feed filter">
+          {FILTERS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="tab"
+              aria-selected={filter === option.value}
+              className={`rk-chip ${filter === option.value ? "rk-chip-on" : ""}`}
+              onClick={() => setFilter(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+
         {error && <p className={styles.error}>{error}</p>}
         {isMobile
           ? mobileFeedItems
@@ -418,33 +423,25 @@ export default function Feed() {
             ))}
         {loading && <p className={styles.state}>Loading posts...</p>}
         {!loading && posts.length === 0 && !error && (
-          <p className={styles.state}>No posts yet.</p>
+          <p className={styles.state}>
+            {filter === "RECOMMENDATION" ? "No recommendations yet." : "Nothing here yet."}
+          </p>
         )}
         {!error && <div ref={sentinelRef} />}
         {isMobile && (
           <div className="px-1 pb-2">
-            <SiteLinks items={user?.role === 'ADMIN' ? [...SITE_LINKS, ADMIN_LINK] : SITE_LINKS} />
+            <SiteLinks items={siteLinks} />
           </div>
         )}
       </main>
 
-      {!isMobile && (
-        <>
-          <div className={styles.divider} />
-
-          <aside className={styles.sidebar}>
-            <ReputationLeaderboard
-              entries={leaderboard}
-              onViewMore={() => navigate("/leaderboard")}
-            />
-            <PopularRecommendationsCard items={recommendations} />
-            {randomWidgets[1] && (() => {
-              const { key, ...props } = randomWidgets[1];
-              return <AnimeListWidget key={key} {...props} />;
-            })()}
-          </aside>
-        </>
-      )}
+      <aside className={styles.sidebar}>
+        <PopularRecommendationsCard items={recommendations} />
+        {randomWidgets.map(({ key, ...props }) => (
+          <AnimeListWidget key={key} {...props} />
+        ))}
+        <ReputationLeaderboard entries={leaderboard} onViewMore={() => navigate("/leaderboard")} />
+      </aside>
     </div>
   );
 }

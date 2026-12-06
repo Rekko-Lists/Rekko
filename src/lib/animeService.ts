@@ -418,3 +418,32 @@ export async function setEpisodeProgress(
     state: watchStateForApi(finalState),
   });
 }
+
+// ─── Weekly airing calendar (Explore) ──────────────────────────────────────
+
+export interface WeeklyAiringScheduleSlot {
+  /** JST weekday, lowercase. */
+  day: string;
+  /** JST "HH:mm", or null when there is no known slot. */
+  time: string | null;
+  /** true when the day was derived from the premiere date. */
+  approximate: boolean;
+  mediaType?: string;
+}
+
+export interface WeeklyAiringSchedule {
+  animes: Anime[];
+  schedule: Record<string, WeeklyAiringScheduleSlot>;
+}
+
+/** Every airing anime that can be placed on a weekday, most popular first. */
+export async function getWeeklyAiringSchedule(_signal?: AbortSignal): Promise<WeeklyAiringSchedule> {
+  return cached('widget:/anime/weekly-airing:schedule', TTL.TEN_MINUTES, async () => {
+    const response = await api.get('/anime/weekly-airing', { params: { limit: 600 } });
+    const data = response.data.data ?? {};
+    return {
+      animes: normalizeAnimes((data.animes ?? []) as Anime[]),
+      schedule: (data.schedule ?? {}) as Record<string, WeeklyAiringScheduleSlot>,
+    };
+  });
+}

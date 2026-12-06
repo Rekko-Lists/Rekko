@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Home, Compass, Clapperboard, ListChecks } from 'lucide-react';
 import rekkoSword from '@/assets/rekko_sword.png';
 import { useAuthStore } from '@/store/useAuthStore';
-import CreatePostModal from '@/components/ui/post/CreatePostModal';
+import { usePostComposer } from '@/store/usePostComposer';
 
 const TABS_LEFT = [
   { label: 'Feed', to: '/feed', Icon: Home },
@@ -48,10 +47,10 @@ function Tab({ label, to, Icon }: { label: string; to: string; Icon: typeof Home
 export default function BottomNav() {
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
-  const [showPostModal, setShowPostModal] = useState(false);
+  const openComposer = usePostComposer((s) => s.open);
 
   function handleCenterClick() {
-    if (user) setShowPostModal(true);
+    if (user) openComposer();
     else navigate('/login');
   }
 
@@ -80,7 +79,6 @@ export default function BottomNav() {
         </div>
       </nav>
 
-      <CreatePostModal isOpen={showPostModal} onClose={() => setShowPostModal(false)} />
     </>
   );
 }

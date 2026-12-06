@@ -9,12 +9,12 @@ interface Props {
 }
 
 const styles = {
-  wrapper: 'flex flex-col items-center justify-center h-full gap-5 relative z-10',
+  wrapper: 'flex flex-col items-center justify-center h-full gap-3 px-4 text-center relative z-10 sm:gap-5',
   labelRow: 'flex items-center gap-2 text-primary',
-  labelText: 'text-lg font-bold uppercase tracking-wide',
-  hint: 'text-sm text-white/60',
-  audio: 'w-full max-w-[480px] rounded-btn',
-  noAudio: 'text-sm text-white/50 italic',
+  labelText: 'text-lg font-medium',
+  hint: 'text-sm text-white/70',
+  audio: 'block h-11 w-full max-w-[480px]',
+  noAudio: 'text-sm text-white/60',
 };
 
 export default function OpeningChallengeView({ data }: Props) {
@@ -24,16 +24,16 @@ export default function OpeningChallengeView({ data }: Props) {
   return (
     <div className={styles.wrapper}>
       <div className={styles.labelRow}>
-        <Music size={28} />
+        <Music size={22} />
         <span className={styles.labelText}>{label}</span>
       </div>
       <p className={styles.hint}>
-        Escucha el {label.toLowerCase()} e intenta adivinar el anime
+        Listen to the {label.toLowerCase()} and guess the anime.
       </p>
       {audioUrl ? (
-        <audio controls src={audioUrl} className={styles.audio} />
+        <audio controls preload="metadata" src={audioUrl} className={styles.audio} />
       ) : (
-        <p className={styles.noAudio}>Audio no disponible</p>
+        <p className={styles.noAudio}>Audio not available</p>
       )}
     </div>
   );

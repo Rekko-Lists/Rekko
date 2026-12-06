@@ -1,582 +1,254 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
-import AnimeCard from "@/components/ui/anime/AnimeCard";
-import SubNav from "@/components/ui/filter/SubNav";
-import QuickFilter, {
-  FilterProperty,
-} from "@/components/ui/filter/QuickFilter";
-import AdvancedFilterPanel, {
-  AdvancedFilterValues,
-  INITIAL_FILTER_VALUES,
-} from "@/components/ui/filter/AdvancedFilterPanel";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowLeft, SearchX } from "lucide-react";
+import CatalogueCard, {
+  CatalogueCardSkeleton,
+} from "@/components/ui/catalogue/CatalogueCard";
+import {
+  ActiveFilters,
+  CatalogueToolbar,
+  PresetRow,
+} from "@/components/ui/catalogue/CatalogueToolbar";
+import {
+  PRESETS,
+  clearFilters,
+  getActiveFilters,
+  getActivePreset,
+  getGridMetrics,
+  parseCatalogueState,
+  serializeCatalogueState,
+  toApiParams,
+  type CataloguePatch,
+  type CatalogueState,
+  type Density,
+  type GridMetrics,
+} from "@/components/ui/catalogue/catalogueState";
+import CatalogueFilters from "@/components/ui/filter/CatalogueFilters";
+import FilterDrawer from "@/components/ui/filter/FilterDrawer";
 import Pagination from "@/components/ui/common/Pagination";
 import { useAnimeCatalogue } from "@/hooks/useAnimeCatalogue";
 import { useRecommendedAnimes } from "@/hooks/useRecommendedAnimes";
 import { useAnimeDetail } from "@/hooks/useAnimeDetail";
 import { useRelatedAnimes } from "@/hooks/useRelatedAnimes";
-import type { GetAnimesParams } from "@/lib/animeService";
+import { useIsMobile } from "@/hooks/useMediaQuery";
 import { getGenres } from "@/lib/animeService";
-import { computeSeasonOptions } from "@/lib/seasonUtils";
 import type { Anime, AnimeRelation } from "@/types/anime";
 import Seo from "@/components/seo/Seo";
 import { itemListJsonLd, pageJsonLd } from "@/components/seo/jsonLd";
 import { seoPages } from "@/components/seo/pages";
 
-const DEFAULT_TYPE_FILTER = { "mediaType[in]": "tv,ova,movie" } as const;
-const CARD_WIDTH = 180;
-const CARD_GAP = 16;
-const PAGE_MAX_LIMIT = 110;
-const ADVANCED_PANEL_WIDTH = 461;
-const BODY_GAP = 8;
-
-// Temporada de anime en curso (hora de Japón), con el formato que guarda
-// la API en premieredSeason / premieredYear.
-function getCurrentSeason(): { year: number; season: string } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "numeric",
-  }).formatToParts(new Date());
-  const year = Number(parts.find((p) => p.type === "year")?.value);
-  const month = Number(parts.find((p) => p.type === "month")?.value);
-  const season =
-    month <= 3 ? "Winter" : month <= 6 ? "Spring" : month <= 9 ? "Summer" : "Fall";
-  return { year, season };
-}
-
-const CURRENT_SEASON = getCurrentSeason();
-
-// Params por tab — sort + filtros de una vez para evitar doble efecto
-const TAB_CONFIG: Record<string, Partial<GetAnimesParams>> = {
-  "View All": {
-    sort: [{ field: "malMean", order: "desc" }],
-    filters: { ...DEFAULT_TYPE_FILTER },
-  },
-  "Top Anime": {
-    sort: [{ field: "malRank", order: "asc" }],
-    filters: { "malRank[ne]": 0, "malRank[lte]": 500, ...DEFAULT_TYPE_FILTER },
-  },
-  "Seasonal Anime": {
-    // Solo lo estrenado en la temporada en curso: filtrar por "en emisión"
-    // colaba series largas y animes de temporadas pasadas.
-    sort: [{ field: "malMembers", order: "desc" }],
-    filters: {
-      "premieredYear[eq]": CURRENT_SEASON.year,
-      "premieredSeason[eq]": CURRENT_SEASON.season,
-      ...DEFAULT_TYPE_FILTER,
-    },
-  },
-  "By Genre": {},
-};
-
-// Mapeo URL <-> nombre de tab interno
-const URL_TO_TAB: Record<string, string> = {
-  all: "View All",
-  top: "Top Anime",
-  seasonal: "Seasonal Anime",
-  "by-genre": "By Genre",
-};
-const TAB_TO_URL: Record<string, string> = {
-  "View All": "all",
-  "Top Anime": "top",
-  "Seasonal Anime": "seasonal",
-  "By Genre": "by-genre",
-};
-
-function relationToAnime(relation: AnimeRelation): Anime {
-  return {
-    malId: relation.relatedMalId,
-    name: relation.relatedTitle,
-    synopsis: "",
-    imgMedium: relation.relatedImage ?? "",
-    imgLarge: relation.relatedImage ?? "",
-    startDate: "",
-    endDate: "",
-    malMean: 0,
-    malRank: 0,
-    mean: 0,
-    rank: 0,
-    numEpisodes: 0,
-    status: "finished_airing",
-    nextUpdate: "",
-    likes: 0,
-    genres: [],
-    studios: [],
-    broadcast: { dayOfWeek: "", startTime: "" },
-  };
-}
-
-// Opciones de temporada — computadas una sola vez al cargar el módulo
-const SEASON_OPTIONS = computeSeasonOptions();
-
-const STATIC_TYPE_OPTIONS = [
-  { value: "tv", label: "TV" },
-  { value: "movie", label: "Movie" },
-  { value: "ova", label: "OVA" },
-];
-
-const STATIC_STATUS_OPTIONS = [
-  { value: "currently_airing", label: "Airing" },
-  { value: "finished_airing", label: "Finished" },
-  { value: "not_yet_aired", label: "Upcoming" },
-];
-
-function getResponsiveAnimeLimit(advOpen: boolean): number {
-  if (typeof window === "undefined") return PAGE_MAX_LIMIT;
-
-  const bodyWidth = window.innerWidth * 0.88;
-  const availableWidth = advOpen
-    ? bodyWidth - ADVANCED_PANEL_WIDTH - BODY_GAP
-    : bodyWidth;
-  const columns = Math.max(
-    1,
-    Math.floor((availableWidth + CARD_GAP) / (CARD_WIDTH + CARD_GAP)),
-  );
-
-  return Math.max(columns, Math.floor(PAGE_MAX_LIMIT / columns) * columns);
-}
-
-function useResponsiveAnimeLimit(advOpen: boolean): number {
-  const [limit, setLimit] = useState(() => getResponsiveAnimeLimit(advOpen));
-
-  useEffect(() => {
-    function updateLimit() {
-      setLimit(getResponsiveAnimeLimit(advOpen));
-    }
-
-    updateLimit();
-    window.addEventListener("resize", updateLimit);
-    return () => window.removeEventListener("resize", updateLimit);
-  }, [advOpen]);
-
-  return limit;
-}
-
-const AVAILABLE_GENRES = [
-  { value: "Action", label: "Action" },
-  { value: "Adventure", label: "Adventure" },
-  { value: "Comedy", label: "Comedy" },
-  { value: "Drama", label: "Drama" },
-  { value: "Fantasy", label: "Fantasy" },
-  { value: "Romance", label: "Romance" },
-];
+const DENSITY_STORAGE_KEY = "rekko:catalogue-density";
+const FETCH_DEBOUNCE_MS = 220;
 
 const styles = {
-  page: "flex flex-col font-gabarito min-h-full pt-4",
-  body: "flex gap-2 px-4 pb-8 md:px-[6%]",
-  grid: "flex-1 grid gap-3 pt-4 content-start grid-cols-[repeat(auto-fill,minmax(110px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] md:gap-4 md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]",
-  loading: "flex-1 flex items-center justify-center text-text-muted py-20",
-  error: "flex-1 flex items-center justify-center text-status-red py-20",
-  letterGrid: "flex-1 pt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 md:gap-5",
-  letterBox:
-    "bg-surface border-[1.5px] border-border rounded-card px-6 py-5 flex flex-col",
-  letterBadge:
-    "text-primary font-bold text-base mb-3 pb-2 border-b border-border-light text-center",
-  genreLink:
-    "block w-full text-sm text-text-main hover:text-primary cursor-pointer py-2 transition-colors text-center",
-  breadcrumb: "w-full flex items-center gap-1.5 pb-2 mb-1 text-xs",
+  page: "min-h-full px-4 pb-8 pt-5 font-gabarito md:px-[6%]",
+  presets: "mt-4",
+  layout: "mt-4 flex items-start gap-6",
+  aside:
+    "rk-card sticky top-[calc(var(--header-height,136px)+12px)] max-h-[calc(100vh-var(--header-height,136px)-24px)] w-[240px] flex-shrink-0 overflow-y-auto overscroll-contain px-3.5",
+  results: "min-w-0 flex-1",
+  chips: "mt-3",
+  gridWrap: "mt-4",
+  grid: "grid transition-opacity",
+  gridStale: "opacity-50",
+  state:
+    "rk-card flex flex-col items-start gap-3 px-5 py-8 sm:px-8",
+  stateTitle: "text-[17px] font-medium text-text-main",
+  stateText: "text-[14px] text-text-secondary",
+  back: "rk-link inline-flex items-center gap-1",
 };
 
-export default function Animes() {
-  const [searchParams, setSearchParams] = useSearchParams();
+function loadDensity(): Density {
+  try {
+    return window.localStorage.getItem(DENSITY_STORAGE_KEY) === "compact"
+      ? "compact"
+      : "comfortable";
+  } catch {
+    return "comfortable";
+  }
+}
 
-  const recommendedForParam = searchParams.get("recommendedFor");
-  const recommendedFor = recommendedForParam
-    ? parseInt(recommendedForParam, 10)
-    : undefined;
-  const isRecommendedView = Boolean(
-    recommendedFor && !Number.isNaN(recommendedFor),
-  );
-  const relatedToParam = searchParams.get("relatedTo");
-  const relatedTo = relatedToParam ? parseInt(relatedToParam, 10) : undefined;
-  const isRelatedView = Boolean(relatedTo && !Number.isNaN(relatedTo));
+/** Measures the grid container so columns and page size always agree. */
+function useGridMetrics(density: Density) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
 
-  // ─── URL state ──────────────────────────────────────────────────────────
-  const urlTab = searchParams.get("tab") ?? "all";
-  const activeTab = URL_TO_TAB[urlTab] ?? "View All";
-  const advOpen = searchParams.get("adv") === "1";
-  const responsiveLimit = useResponsiveAnimeLimit(advOpen);
-  const urlPage = Number(searchParams.get("page") ?? "1") || 1;
-  const urlLimit =
-    Number(searchParams.get("limit") ?? String(responsiveLimit)) ||
-    responsiveLimit;
-  const urlGenre = searchParams.get("genre") ?? "";
-  const urlType = searchParams.get("type") ?? "";
-  const urlStatus = searchParams.get("status") ?? "";
-  const urlSeason = searchParams.get("season") ?? "";
-  const urlQ = searchParams.get("q") ?? "";
-  const urlEpisodesMin = searchParams.get("episodesMin");
-  const urlEpisodesMax = searchParams.get("episodesMax");
-  const urlRatingMin = searchParams.get("ratingMin");
-  const urlRatingMax = searchParams.get("ratingMax");
-
-  const updateParams = useCallback(
-    (patch: Record<string, string | null>, opts?: { resetPage?: boolean }) => {
-      const next = new URLSearchParams(searchParams);
-      for (const [k, v] of Object.entries(patch)) {
-        if (v === null || v === "") next.delete(k);
-        else next.set(k, v);
-      }
-      if (opts?.resetPage) next.delete("page");
-      setSearchParams(next, { replace: false });
-    },
-    [searchParams, setSearchParams],
-  );
-
-  const [genres, setGenres] =
-    useState<{ value: string; label: string }[]>(AVAILABLE_GENRES);
-  const [advValues, setAdvValues] = useState<AdvancedFilterValues>(() => ({
-    ...INITIAL_FILTER_VALUES,
-    genres: urlGenre ? urlGenre.split(",").filter(Boolean) : [],
-    type: urlType || undefined,
-    seasonKey: urlSeason || undefined,
-    episodesMin: urlEpisodesMin ? Number(urlEpisodesMin) : undefined,
-    episodesMax: urlEpisodesMax ? Number(urlEpisodesMax) : undefined,
-    ratingMin: urlRatingMin ? Number(urlRatingMin) : 0,
-    ratingMax: urlRatingMax ? Number(urlRatingMax) : 10,
-  }));
-  const [selectedGenre, setSelectedGenre] = useState<string | null>(
-    activeTab === "By Genre" && urlGenre ? urlGenre : null,
-  );
-  const [recommendedPage, setRecommendedPage] = useState(1);
-
-  // Construir los params iniciales basados en URL (tab + quick filters + adv)
-  const buildParamsFromUrl = useCallback((): GetAnimesParams => {
-    const base: Partial<GetAnimesParams> = { ...TAB_CONFIG[activeTab] };
-    const filters: GetAnimesParams["filters"] = { ...(base.filters ?? {}) };
-
-    // By-genre selección
-    if (activeTab === "By Genre" && urlGenre) {
-      filters["genres[eq]"] = urlGenre;
-      base.sort = [{ field: "malMean", order: "desc" }];
-    }
-
-    // Quick / adv: en avanzado, fusionar todo
-    if (advOpen) {
-      if (urlGenre) filters["genres[eq]"] = urlGenre;
-      if (urlRatingMin && Number(urlRatingMin) > 0)
-        filters["malMean[gte]"] = Number(urlRatingMin);
-      if (urlRatingMax && Number(urlRatingMax) < 10)
-        filters["malMean[lte]"] = Number(urlRatingMax);
-      if (urlEpisodesMin) filters["numEpisodes[gte]"] = Number(urlEpisodesMin);
-      if (urlEpisodesMax) filters["numEpisodes[lte]"] = Number(urlEpisodesMax);
-      if (urlSeason) {
-        const season = SEASON_OPTIONS.find((s) => s.value === urlSeason);
-        if (season) {
-          filters["startDate[gte]"] = season.gte;
-          if (season.lt) filters["startDate[lt]"] = season.lt;
-        }
-      }
-    } else {
-      // Quick filter merge
-      if (urlGenre && activeTab !== "By Genre")
-        filters["genres[eq]"] = urlGenre;
-      if (urlType) filters["mediaType[eq]"] = urlType;
-      if (urlStatus) filters["status[eq]"] = urlStatus;
-    }
-
-    return {
-      ...base,
-      filters: Object.keys(filters).length > 0 ? filters : undefined,
-      page: urlPage,
-      limit: urlLimit,
-      q: urlQ || undefined,
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const next = Math.round(el.getBoundingClientRect().width);
+      if (next > 0) setWidth(next);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    activeTab,
-    advOpen,
-    urlGenre,
-    urlType,
-    urlStatus,
-    urlSeason,
-    urlQ,
-    urlPage,
-    urlLimit,
-    urlEpisodesMin,
-    urlEpisodesMax,
-    urlRatingMin,
-    urlRatingMax,
-  ]);
-
-  const { animes, pagination, loading, error, resetParams } =
-    useAnimeCatalogue(buildParamsFromUrl());
-
-  // Resincronizar el hook cada vez que cambie la URL.
-  // Skip primer run: el hook ya se inicializó con buildParamsFromUrl() en useState,
-  // así que el primer fetch ya está disparado — evitamos duplicarlo.
-  const isFirstSync = useRef(true);
-  useEffect(() => {
-    if (isFirstSync.current) {
-      isFirstSync.current = false;
-      return;
-    }
-    resetParams(buildParamsFromUrl());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buildParamsFromUrl]);
-
-  // Recommended-for branch — uses separate hook
-  const {
-    animes: recommendedAnimes,
-    pagination: recommendedPagination,
-    loading: recommendedLoading,
-    error: recommendedError,
-  } = useRecommendedAnimes(
-    isRecommendedView ? recommendedFor : undefined,
-    recommendedPage,
-    24,
-  );
-
-  const { anime: anchorAnime } = useAnimeDetail(
-    isRecommendedView ? recommendedFor : undefined,
-  );
-  const {
-    relations: relatedRelations,
-    loading: relatedLoading,
-    error: relatedError,
-  } = useRelatedAnimes(isRelatedView ? relatedTo : undefined);
-  const { anime: relatedAnchorAnime } = useAnimeDetail(
-    isRelatedView ? relatedTo : undefined,
-  );
-  const seoTitle = isRecommendedView
-    ? `Anime recommended from ${anchorAnime?.name ?? "Rekko"}`
-    : isRelatedView
-      ? `Anime related to ${relatedAnchorAnime?.name ?? "Rekko"}`
-      : selectedGenre
-        ? `${selectedGenre} anime`
-        : activeTab === "View All"
-          ? seoPages.animes.title
-          : `${activeTab} catalogue`;
-  const seoDescription = isRecommendedView
-    ? `Discover anime recommendations based on ${anchorAnime?.name ?? "a selected anime"} on Rekko.`
-    : isRelatedView
-      ? `Browse anime related to ${relatedAnchorAnime?.name ?? "a selected anime"} on Rekko.`
-      : selectedGenre
-        ? `Browse ${selectedGenre} anime in the Rekko catalogue.`
-        : seoPages.animes.description;
-  const seoPath = `/animes${searchParams.toString() ? `?${searchParams.toString()}` : ""}`;
-
-  const filterProperties = useMemo<FilterProperty[]>(
-    () => [
-      { key: "genre", label: "Genre", options: genres },
-      { key: "type", label: "Type", options: STATIC_TYPE_OPTIONS },
-      { key: "status", label: "Status", options: STATIC_STATUS_OPTIONS },
-    ],
-    [genres],
-  );
-
-  // Keep pages full: limit is the largest multiple of visible columns <= backend max.
-  useEffect(() => {
-    if (Number(urlLimit) !== responsiveLimit) {
-      updateParams({ limit: String(responsiveLimit) }, { resetPage: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [responsiveLimit]);
-
-  // Cargar géneros desde el backend al montar (reemplaza el fallback estático)
-  useEffect(() => {
-    getGenres()
-      .then((names) =>
-        setGenres(names.map((name) => ({ value: name, label: name }))),
-      )
-      .catch((err) => {
-        console.warn(
-          "[Rekko] getGenres failed, using static fallback:",
-          err?.message ?? err,
-        );
-      });
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
-  function handleTabChange(tab: string) {
-    setSelectedGenre(null);
-    // Reset filtros al cambiar tab; mantener adv y limit
-    const next = new URLSearchParams();
-    next.set("tab", TAB_TO_URL[tab] ?? "all");
-    if (advOpen) next.set("adv", "1");
-    setSearchParams(next, { replace: false });
-  }
+  const metrics = useMemo<GridMetrics | null>(
+    () => (width === null ? null : getGridMetrics(width, density)),
+    [width, density],
+  );
 
-  function handleGenreCardClick(genreName: string) {
-    setSelectedGenre(genreName);
-    updateParams({ genre: genreName }, { resetPage: true });
-  }
+  return { ref, metrics };
+}
 
-  function handleBackToGenres() {
-    setSelectedGenre(null);
-    updateParams({ genre: null }, { resetPage: true });
-  }
+function gridStyle(metrics: GridMetrics | null) {
+  return metrics
+    ? {
+        gridTemplateColumns: `repeat(${metrics.columns}, minmax(0, 1fr))`,
+        columnGap: metrics.gap,
+        rowGap: metrics.gap + 6,
+      }
+    : undefined;
+}
 
-  function handleAdvancedFilter() {
-    const patch: Record<string, string | null> = {
-      genre: advValues.genres.length > 0 ? advValues.genres.join(",") : null,
-      ratingMin: advValues.ratingMin > 0 ? String(advValues.ratingMin) : null,
-      ratingMax: advValues.ratingMax < 10 ? String(advValues.ratingMax) : null,
-      episodesMin:
-        advValues.episodesMin !== undefined
-          ? String(advValues.episodesMin)
-          : null,
-      episodesMax:
-        advValues.episodesMax !== undefined
-          ? String(advValues.episodesMax)
-          : null,
-      season: advValues.seasonKey ?? null,
-      type: advValues.type ?? null,
+function StatePanel({
+  title,
+  text,
+  children,
+}: {
+  title: string;
+  text?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={styles.state}>
+      <SearchX size={20} className="text-text-muted" />
+      <div>
+        <p className={styles.stateTitle}>{title}</p>
+        {text && <p className={`${styles.stateText} mt-1`}>{text}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+// ─── Catalogue ────────────────────────────────────────────────────────────
+
+function CatalogueView() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isMobile = useIsMobile();
+
+  const state = useMemo(() => parseCatalogueState(searchParams), [searchParams]);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const [density, setDensity] = useState<Density>(loadDensity);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [genres, setGenres] = useState<string[]>([]);
+  const { ref: gridRef, metrics } = useGridMetrics(density);
+
+  // Any change except an explicit page change goes back to page 1.
+  const writeState = useCallback(
+    (next: CatalogueState, replace = false) => {
+      setSearchParams(serializeCatalogueState(next), { replace });
+    },
+    [setSearchParams],
+  );
+
+  const update = useCallback(
+    (patch: CataloguePatch, opts?: { replace?: boolean }) => {
+      writeState(
+        { ...stateRef.current, page: 1, ...patch },
+        opts?.replace ?? false,
+      );
+    },
+    [writeState],
+  );
+
+  const params = useMemo(
+    () => (metrics ? toApiParams(state, metrics.limit) : null),
+    [state, metrics],
+  );
+  const { animes, pagination, loading, error, reload } = useAnimeCatalogue(
+    params,
+    FETCH_DEBOUNCE_MS,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    getGenres()
+      .then((names) => {
+        if (!cancelled) setGenres(names);
+      })
+      .catch(() => {
+        // The genre group just stays empty; the rest of the page works.
+      });
+    return () => {
+      cancelled = true;
     };
-    updateParams(patch, { resetPage: true });
-  }
+  }, []);
 
-  function handleQuickFilter(rows: { property: string; value: string }[]) {
-    const patch: Record<string, string | null> = {
-      genre: null,
-      type: null,
-      status: null,
-    };
-    for (const row of rows) {
-      if (!row.property || !row.value) continue;
-      if (row.property === "genre") patch.genre = row.value;
-      if (row.property === "type") patch.type = row.value;
-      if (row.property === "status") patch.status = row.value;
+  // A resize or density change can shrink the page count under the current page.
+  useEffect(() => {
+    if (!pagination || loading) return;
+    if (pagination.pages > 0 && state.page > pagination.pages) {
+      writeState({ ...stateRef.current, page: pagination.pages }, true);
     }
-    updateParams(patch, { resetPage: true });
+  }, [pagination, loading, state.page, writeState]);
+
+  useEffect(() => {
+    if (!isMobile) setDrawerOpen(false);
+  }, [isMobile]);
+
+  const activeFilters = useMemo(() => getActiveFilters(state), [state]);
+  const activePreset = getActivePreset(state);
+  const total = pagination?.total ?? null;
+
+  const handleClear = useCallback(() => {
+    writeState(clearFilters(stateRef.current));
+  }, [writeState]);
+
+  function handlePreset(key: string) {
+    const preset = PRESETS.find((p) => p.key === key);
+    if (preset) writeState(preset.state);
+  }
+
+  function handleDensity(next: Density) {
+    setDensity(next);
+    try {
+      window.localStorage.setItem(DENSITY_STORAGE_KEY, next);
+    } catch {
+      // private mode: the choice just does not persist
+    }
   }
 
   function handlePageChange(page: number) {
-    updateParams({ page: String(page) });
+    writeState({ ...stateRef.current, page });
+    window.scrollTo({ top: 0 });
   }
 
-  function toggleAdv() {
-    if (advOpen) {
-      updateParams({ adv: null });
-    } else {
-      updateParams({ adv: "1" });
-    }
-  }
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
-  // ─── Recommended view branch ──────────────────────────────────────────
-  if (isRecommendedView) {
-    return (
-      <div className={styles.page}>
-        <Seo
-          title={seoTitle}
-          description={seoDescription}
-          canonicalPath={seoPath}
-          jsonLd={[
-            pageJsonLd({
-              type: "CollectionPage",
-              path: seoPath,
-              name: seoTitle,
-              description: seoDescription,
-            }),
-            itemListJsonLd(
-              seoTitle,
-              seoPath,
-              recommendedAnimes.slice(0, 24).map((anime) => ({
-                name: anime.name,
-                url: `/animes/${anime.malId}`,
-                image: anime.imgMedium || anime.imgLarge,
-              })),
-            ),
-          ]}
-        />
-        <div className={styles.body}>
-          <div className={styles.grid}>
-            <div className={styles.breadcrumb}>
-              <a
-                href="/animes"
-                className="text-primary hover:underline font-semibold"
-              >
-                ← Catálogo
-              </a>
-              <span className="text-text-muted">/</span>
-              <span className="font-semibold text-text-main">
-                Recommended based on {anchorAnime?.name ?? "…"}
-              </span>
-            </div>
-            {recommendedLoading && <p className={styles.loading}>Loading...</p>}
-            {recommendedError && (
-              <p className={styles.error}>{recommendedError}</p>
-            )}
-            {!recommendedLoading &&
-              !recommendedError &&
-              recommendedAnimes.length === 0 && (
-                <p className={styles.loading}>
-                  No recommendations available yet.
-                </p>
-              )}
-            {!recommendedLoading &&
-              !recommendedError &&
-              recommendedAnimes.map((anime) => (
-                <AnimeCard key={anime.malId} anime={anime} />
-              ))}
-          </div>
-        </div>
-        {recommendedPagination && recommendedPagination.pages > 1 && (
-          <Pagination
-            currentPage={recommendedPagination.page}
-            totalPages={recommendedPagination.pages}
-            onPageChange={setRecommendedPage}
-          />
-        )}
-      </div>
-    );
-  }
+  const seoTitle =
+    state.genres.length === 1 && activeFilters.length === 1
+      ? `${state.genres[0]} anime`
+      : seoPages.animes.title;
+  const seoDescription =
+    state.genres.length === 1 && activeFilters.length === 1
+      ? `Browse ${state.genres[0]} anime in the Rekko catalogue.`
+      : seoPages.animes.description;
+  const query = searchParams.toString();
+  const seoPath = `/animes${query ? `?${query}` : ""}`;
 
-  if (isRelatedView) {
-    const relatedAnimes = relatedRelations.map(relationToAnime);
+  const hasResults = animes.length > 0;
+  const showSkeleton = !error && !hasResults && (loading || !metrics);
+  const showEmpty = !error && !loading && Boolean(metrics) && !hasResults;
+  const skeletonCount = metrics ? metrics.columns * 3 : 12;
 
-    return (
-      <div className={styles.page}>
-        <Seo
-          title={seoTitle}
-          description={seoDescription}
-          canonicalPath={seoPath}
-          jsonLd={[
-            pageJsonLd({
-              type: "CollectionPage",
-              path: seoPath,
-              name: seoTitle,
-              description: seoDescription,
-            }),
-            itemListJsonLd(
-              seoTitle,
-              seoPath,
-              relatedAnimes.slice(0, 24).map((anime) => ({
-                name: anime.name,
-                url: `/animes/${anime.malId}`,
-                image: anime.imgMedium || anime.imgLarge,
-              })),
-            ),
-          ]}
-        />
-        <div className={styles.body}>
-          <div className={styles.grid}>
-            <div className={styles.breadcrumb}>
-              <a
-                href="/animes"
-                className="text-primary hover:underline font-semibold"
-              >
-                ← Catálogo
-              </a>
-              <span className="text-text-muted">/</span>
-              <span className="font-semibold text-text-main">
-                Related to {relatedAnchorAnime?.name ?? "…"}
-              </span>
-            </div>
-            {relatedLoading && <p className={styles.loading}>Loading...</p>}
-            {relatedError && <p className={styles.error}>{relatedError}</p>}
-            {!relatedLoading && !relatedError && relatedAnimes.length === 0 && (
-              <p className={styles.loading}>No related animes available yet.</p>
-            )}
-            {!relatedLoading &&
-              !relatedError &&
-              relatedAnimes.map((anime) => (
-                <AnimeCard key={anime.malId} anime={anime} />
-              ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const filters = (
+    <CatalogueFilters state={state} genres={genres} onChange={update} />
+  );
 
   return (
     <div className={styles.page}>
@@ -602,107 +274,298 @@ export default function Animes() {
           ),
         ]}
       />
-      {/* Sticky control bar — SubNav + QuickFilter scroll with the page header */}
-      <div className="sticky top-[var(--header-height,136px)] z-20 bg-app-bg">
-        <SubNav
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
-          onToggleFilter={toggleAdv}
-          filterOpen={advOpen}
-        />
 
-        {/* Filtros mutuamente excluyentes: solo uno visible a la vez */}
-        {!advOpen && !(activeTab === "By Genre" && !selectedGenre) && (
-          <QuickFilter
-            properties={filterProperties}
-            onApply={handleQuickFilter}
-            onOpenAdvanced={toggleAdv}
-          />
-        )}
+      <h1 className="rk-heading">Anime catalogue</h1>
 
-        {/* Separator inset to match nav margins */}
-        <div className="h-px bg-border mx-4 md:mx-[6%]" />
+      <div className={styles.presets}>
+        <PresetRow active={activePreset} onSelect={handlePreset} />
       </div>
 
-      <div className={styles.body}>
-        {/* By Genre — vista de selección de género agrupada por letra */}
-        {activeTab === "By Genre" && !selectedGenre ? (
-          <div className={styles.letterGrid}>
-            {(() => {
-              const grouped = genres.reduce<Record<string, typeof genres>>(
-                (acc, g) => {
-                  const letter = g.label[0].toUpperCase();
-                  (acc[letter] ??= []).push(g);
-                  return acc;
-                },
-                {},
-              );
-              return Object.keys(grouped)
-                .sort()
-                .map((letter) => (
-                  <div key={letter} className={styles.letterBox}>
-                    <div className={styles.letterBadge}>{letter}</div>
-                    {grouped[letter].map((g) => (
-                      <button
-                        key={g.value}
-                        className={styles.genreLink}
-                        onClick={() => handleGenreCardClick(g.value)}
-                      >
-                        {g.label}
-                      </button>
-                    ))}
-                  </div>
-                ));
-            })()}
-          </div>
-        ) : (
-          <>
-            {loading && <p className={styles.loading}>Loading...</p>}
-            {error && <p className={styles.error}>{error}</p>}
+      <div className={styles.layout}>
+        {!isMobile && (
+          <aside className={styles.aside} aria-label="Filters">
+            {filters}
+          </aside>
+        )}
 
-            {!loading && !error && (
-              <div className={styles.grid}>
-                {selectedGenre && (
-                  <div className={styles.breadcrumb}>
-                    <button
-                      onClick={handleBackToGenres}
-                      className="text-primary hover:underline font-semibold"
-                    >
-                      ← Géneros
-                    </button>
-                    <span className="text-text-muted">/</span>
-                    <span className="font-semibold text-text-main">
-                      {selectedGenre}
-                    </span>
-                  </div>
+        <section className={styles.results} aria-label="Results">
+          <CatalogueToolbar
+            total={total}
+            loading={loading}
+            q={state.q}
+            sort={state.sort}
+            density={density}
+            activeCount={activeFilters.length}
+            onSearch={(q) => update({ q }, { replace: true })}
+            onSort={(sort) => update({ sort })}
+            onDensity={handleDensity}
+            onOpenFilters={() => setDrawerOpen(true)}
+          />
+
+          {activeFilters.length > 0 && (
+            <div className={styles.chips}>
+              <ActiveFilters
+                filters={activeFilters}
+                onRemove={update}
+                onClear={handleClear}
+              />
+            </div>
+          )}
+
+          <div ref={gridRef} className={styles.gridWrap}>
+            {error && (
+              <StatePanel title="The catalogue could not be loaded" text={error}>
+                <button type="button" className="rk-btn" onClick={reload}>
+                  Try again
+                </button>
+              </StatePanel>
+            )}
+
+            {showEmpty && (
+              <StatePanel
+                title="No anime match these filters"
+                text={
+                  activeFilters.length > 0
+                    ? "Remove a filter or clear them all to see more."
+                    : undefined
+                }
+              >
+                {activeFilters.length > 0 && (
+                  <button type="button" className="rk-btn" onClick={handleClear}>
+                    Clear filters
+                  </button>
                 )}
-                {animes.map((anime) => (
-                  <AnimeCard key={anime.malId} anime={anime} />
+              </StatePanel>
+            )}
+
+            {showSkeleton && (
+              <div
+                className={`${styles.grid} ${metrics ? "" : "grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5"}`}
+                style={gridStyle(metrics)}
+                aria-busy="true"
+              >
+                {Array.from({ length: skeletonCount }, (_, i) => (
+                  <CatalogueCardSkeleton key={i} />
                 ))}
               </div>
             )}
-          </>
-        )}
 
-        {advOpen && (
-          <AdvancedFilterPanel
-            availableGenres={genres}
-            seasonOptions={SEASON_OPTIONS}
-            values={advValues}
-            onValuesChange={setAdvValues}
-            onApply={handleAdvancedFilter}
-            onClose={() => updateParams({ adv: null })}
-          />
-        )}
+            {!error && hasResults && (
+              <div
+                className={`${styles.grid} ${loading ? styles.gridStale : ""}`}
+                style={gridStyle(metrics)}
+                aria-busy={loading}
+              >
+                {animes.map((anime) => (
+                  <CatalogueCard
+                    key={anime.malId}
+                    anime={anime}
+                    compact={density === "compact"}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {!error && hasResults && pagination && pagination.pages > 1 && (
+            <Pagination
+              currentPage={pagination.page}
+              totalPages={pagination.pages}
+              onPageChange={handlePageChange}
+            />
+          )}
+        </section>
       </div>
 
-      {pagination && (
-        <Pagination
-          currentPage={pagination.page}
-          totalPages={pagination.pages}
-          onPageChange={handlePageChange}
-        />
+      {isMobile && (
+        <FilterDrawer
+          open={drawerOpen}
+          activeCount={activeFilters.length}
+          resultCount={loading ? null : total}
+          onClose={closeDrawer}
+          onClear={handleClear}
+        >
+          {filters}
+        </FilterDrawer>
       )}
     </div>
   );
+}
+
+// ─── "Recommended from" / "Related to" lists ──────────────────────────────
+
+function relationToAnime(relation: AnimeRelation): Anime {
+  return {
+    malId: relation.relatedMalId,
+    name: relation.relatedTitle,
+    synopsis: "",
+    imgMedium: relation.relatedImage ?? "",
+    imgLarge: relation.relatedImage ?? "",
+    startDate: "",
+    endDate: "",
+    malMean: 0,
+    malRank: 0,
+    mean: 0,
+    rank: 0,
+    numEpisodes: 0,
+    status: "finished_airing",
+    nextUpdate: "",
+    likes: 0,
+    genres: [],
+    studios: [],
+    broadcast: { dayOfWeek: "", startTime: "" },
+  };
+}
+
+interface AnchoredListProps {
+  title: string;
+  description: string;
+  emptyText: string;
+  animes: Anime[];
+  loading: boolean;
+  error: string | null;
+  footer?: ReactNode;
+}
+
+function AnchoredList({
+  title,
+  description,
+  emptyText,
+  animes,
+  loading,
+  error,
+  footer,
+}: AnchoredListProps) {
+  const [searchParams] = useSearchParams();
+  const { ref, metrics } = useGridMetrics("comfortable");
+  const query = searchParams.toString();
+  const seoPath = `/animes${query ? `?${query}` : ""}`;
+
+  return (
+    <div className={styles.page}>
+      <Seo
+        title={title}
+        description={description}
+        canonicalPath={seoPath}
+        jsonLd={[
+          pageJsonLd({
+            type: "CollectionPage",
+            path: seoPath,
+            name: title,
+            description,
+          }),
+          itemListJsonLd(
+            title,
+            seoPath,
+            animes.slice(0, 24).map((anime) => ({
+              name: anime.name,
+              url: `/animes/${anime.malId}`,
+              image: anime.imgMedium || anime.imgLarge,
+            })),
+          ),
+        ]}
+      />
+
+      <Link to="/animes" className={styles.back}>
+        <ArrowLeft size={15} />
+        Catalogue
+      </Link>
+      <h1 className="rk-heading mt-3">{title}</h1>
+
+      <div ref={ref} className={styles.gridWrap}>
+        {error && <StatePanel title="This list could not be loaded" text={error} />}
+
+        {!error && !loading && animes.length === 0 && (
+          <StatePanel title={emptyText} />
+        )}
+
+        {!error && loading && (
+          <div
+            className={`${styles.grid} ${metrics ? "" : "grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6"}`}
+            style={gridStyle(metrics)}
+            aria-busy="true"
+          >
+            {Array.from({ length: metrics ? metrics.columns * 2 : 12 }, (_, i) => (
+              <CatalogueCardSkeleton key={i} />
+            ))}
+          </div>
+        )}
+
+        {!error && !loading && animes.length > 0 && (
+          <div className={styles.grid} style={gridStyle(metrics)}>
+            {animes.map((anime) => (
+              <CatalogueCard key={anime.malId} anime={anime} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {footer}
+    </div>
+  );
+}
+
+function RecommendedView({ malId }: { malId: number }) {
+  const [page, setPage] = useState(1);
+  const { animes, pagination, loading, error } = useRecommendedAnimes(
+    malId,
+    page,
+    24,
+  );
+  const { anime: anchor } = useAnimeDetail(malId);
+
+  return (
+    <AnchoredList
+      title={`Recommended from ${anchor?.name ?? "…"}`}
+      description={`Discover anime recommendations based on ${anchor?.name ?? "a selected anime"} on Rekko.`}
+      emptyText="No recommendations yet"
+      animes={animes}
+      loading={loading}
+      error={error}
+      footer={
+        pagination && pagination.pages > 1 ? (
+          <Pagination
+            currentPage={pagination.page}
+            totalPages={pagination.pages}
+            onPageChange={setPage}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
+function RelatedView({ malId }: { malId: number }) {
+  const { relations, loading, error } = useRelatedAnimes(malId);
+  const { anime: anchor } = useAnimeDetail(malId);
+  const animes = useMemo(() => relations.map(relationToAnime), [relations]);
+
+  return (
+    <AnchoredList
+      title={`Related to ${anchor?.name ?? "…"}`}
+      description={`Browse anime related to ${anchor?.name ?? "a selected anime"} on Rekko.`}
+      emptyText="No related anime yet"
+      animes={animes}
+      loading={loading}
+      error={error}
+    />
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────
+
+function parseId(raw: string | null): number | null {
+  if (!raw) return null;
+  const n = parseInt(raw, 10);
+  return Number.isNaN(n) || n <= 0 ? null : n;
+}
+
+export default function Animes() {
+  const [searchParams] = useSearchParams();
+  const recommendedFor = parseId(searchParams.get("recommendedFor"));
+  const relatedTo = parseId(searchParams.get("relatedTo"));
+
+  if (recommendedFor) return <RecommendedView key={recommendedFor} malId={recommendedFor} />;
+  if (relatedTo) return <RelatedView key={relatedTo} malId={relatedTo} />;
+  return <CatalogueView />;
 }

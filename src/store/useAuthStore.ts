@@ -9,7 +9,7 @@ export interface AuthUser {
   username: string;
   emailVerified: boolean;
   profileImage?: string;
-  role?: 'USER' | 'MODERATOR' | 'ADMIN';
+  role?: 'USER' | 'MODERATOR' | 'ADMIN' | 'COLLABORATOR';
   streak?: number;
   darkMode?: boolean;
   /** ISO timestamp of account creation — drives the new-user welcome flow. */

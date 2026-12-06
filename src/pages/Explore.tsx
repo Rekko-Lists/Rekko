@@ -1,14 +1,14 @@
-import ExploreShowcase, { type ExploreSeasonalItem } from '@/components/ui/explore/ExploreShowcase';
+import ExploreShowcase from '@/components/ui/explore/ExploreShowcase';
 import ExploreCloudToggle from '@/components/ui/explore/ExploreCloudToggle';
 import MovingCloudBackground from '@/components/ui/explore/MovingCloudBackground';
-import TopRankedList, { type RankedAnimeItem } from '@/components/ui/anime/TopRankedList';
 import type { ExploreRecommendationItem } from '@/components/ui/explore/ExploreRecommendationCard';
 import {
   getPopularAnimes,
   getTopAiringAnimes,
   getTopSeasonalAnimes,
   getTopUpcomingAnimes,
-  getWeeklyAiringAnimes,
+  getWeeklyAiringSchedule,
+  type WeeklyAiringScheduleSlot,
 } from '@/lib/animeService';
 import { getPopularPosts, getPosts, type PostDetailData } from '@/lib/postService';
 import type { Anime } from '@/types/anime';
@@ -16,7 +16,6 @@ import { useEffect, useState } from 'react';
 import Seo from '@/components/seo/Seo';
 import { itemListJsonLd, pageJsonLd } from '@/components/seo/jsonLd';
 import { seoPages } from '@/components/seo/pages';
-import Spinner from '@/components/ui/common/Spinner';
 
 interface ExploreData {
   seasonal: Anime[];
@@ -24,6 +23,7 @@ interface ExploreData {
   topAiring: Anime[];
   topUpcoming: Anime[];
   weeklyAiring: Anime[];
+  weeklySchedule: Record<string, WeeklyAiringScheduleSlot>;
   latestPosts: PostDetailData[];
   popularRecommendations: ExploreRecommendationItem[];
 }
@@ -34,47 +34,27 @@ const EMPTY_DATA: ExploreData = {
   topAiring: [],
   topUpcoming: [],
   weeklyAiring: [],
+  weeklySchedule: {},
   latestPosts: [],
   popularRecommendations: [],
 };
 
+// Widget endpoints accept up to 20 items.
+const POSTER_ROW_SIZE = 14;
+const RANKED_LIST_SIZE = 8;
+
 const styles = {
-  page: 'relative min-h-full overflow-hidden bg-app-bg px-4 pb-6 font-gabarito md:px-8 xl:px-[6%]',
-  layout: 'relative z-10 grid min-h-[calc(100vh-138px-24px)] grid-cols-1 gap-4 xl:grid-cols-[281px_minmax(0,1fr)_281px] xl:items-stretch',
-  // Widgets laterales fuera en movil/tablet — solo visibles en xl+
-  sideRank: 'hidden xl:block xl:w-auto',
-  sideUp: 'xl:self-start xl:mt-6',
-  sideDown: 'xl:self-end',
-  centerCol: 'w-full min-w-0 self-stretch',
+  page: 'relative min-h-full overflow-hidden bg-app-bg px-4 pb-6 pt-4 font-gabarito md:px-8',
+  content: 'relative z-10 mx-auto w-full max-w-[1400px]',
 };
-
-function toSeasonalItems(animes: Anime[]): ExploreSeasonalItem[] {
-  return animes.map((anime) => ({
-    id: String(anime.malId),
-    title: anime.name,
-    cover: anime.imgLarge || anime.imgMedium,
-    synopsis: anime.synopsis,
-    score: anime.malMean ?? anime.mean,
-    meta: typeof anime.status === 'string' ? anime.status.replace(/_/g, ' ') : undefined,
-  }));
-}
-
-function toRankedItems(animes: Anime[]): RankedAnimeItem[] {
-  return animes.slice(0, 2).map((anime, index) => ({
-    id: String(anime.malId),
-    rank: index + 1,
-    title: anime.name,
-    cover: anime.imgLarge || anime.imgMedium,
-  }));
-}
 
 async function loadExploreData(signal: AbortSignal): Promise<ExploreData> {
   const [seasonal, popular, topAiring, topUpcoming, weeklyAiring, latestPosts, popularPosts] = await Promise.allSettled([
-    getTopSeasonalAnimes(6, signal),
-    getPopularAnimes(6, signal),
-    getTopAiringAnimes(2, signal),
-    getTopUpcomingAnimes(2, signal),
-    getWeeklyAiringAnimes(70, signal),
+    getTopSeasonalAnimes(POSTER_ROW_SIZE, signal),
+    getPopularAnimes(POSTER_ROW_SIZE, signal),
+    getTopAiringAnimes(RANKED_LIST_SIZE, signal),
+    getTopUpcomingAnimes(RANKED_LIST_SIZE, signal),
+    getWeeklyAiringSchedule(signal),
     getPosts({ page: 1, limit: 3, sortField: 'createdAt', sortOrder: 'desc' }, signal).then((page) => page.posts),
     getPopularPosts(3, signal),
   ]);
@@ -83,7 +63,7 @@ async function loadExploreData(signal: AbortSignal): Promise<ExploreData> {
   const popularRecommendations = popularPostItems.map((post) => ({
     post,
     sourceAnime: post.animes[0],
-    relatedAnimes: post.animes.slice(0, 3),
+    relatedAnimes: post.animes.slice(1, 4),
   }));
 
   return {
@@ -91,7 +71,8 @@ async function loadExploreData(signal: AbortSignal): Promise<ExploreData> {
     popular: popular.status === 'fulfilled' ? popular.value : [],
     topAiring: topAiring.status === 'fulfilled' ? topAiring.value : [],
     topUpcoming: topUpcoming.status === 'fulfilled' ? topUpcoming.value : [],
-    weeklyAiring: weeklyAiring.status === 'fulfilled' ? weeklyAiring.value : [],
+    weeklyAiring: weeklyAiring.status === 'fulfilled' ? weeklyAiring.value.animes : [],
+    weeklySchedule: weeklyAiring.status === 'fulfilled' ? weeklyAiring.value.schedule : {},
     latestPosts: latestPosts.status === 'fulfilled' ? latestPosts.value : [],
     popularRecommendations,
   };
@@ -115,14 +96,6 @@ export default function Explore() {
 
     return () => controller.abort();
   }, []);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[calc(100vh-138px)]">
-        <Spinner />
-      </div>
-    );
-  }
 
   return (
     <div className={styles.page}>
@@ -151,24 +124,18 @@ export default function Explore() {
       <MovingCloudBackground enabled={cloudsEnabled} />
       <ExploreCloudToggle enabled={cloudsEnabled} onToggle={() => setCloudsEnabled((value) => !value)} />
 
-      <div className={styles.layout}>
-        <aside className={`${styles.sideRank} ${styles.sideUp}`}>
-          <TopRankedList title="Top Upcoming" items={toRankedItems(data.topUpcoming)} moreLink="/animes?tab=all&status=not_yet_aired" />
-        </aside>
-
-        <main className={styles.centerCol}>
-          <ExploreShowcase
-            seasonal={toSeasonalItems(data.seasonal)}
-            popular={toSeasonalItems(data.popular)}
-            weeklyAiring={data.weeklyAiring}
-            latestPosts={data.latestPosts}
-            popularRecommendations={data.popularRecommendations}
-          />
-        </main>
-
-        <aside className={`${styles.sideRank} ${styles.sideUp}`}>
-          <TopRankedList title="Top Airing" items={toRankedItems(data.topAiring)} moreLink="/animes?tab=seasonal&status=currently_airing" />
-        </aside>
+      <div className={styles.content}>
+        <ExploreShowcase
+          loading={loading}
+          seasonal={data.seasonal}
+          popular={data.popular}
+          topAiring={data.topAiring}
+          topUpcoming={data.topUpcoming}
+          weeklyAiring={data.weeklyAiring}
+          weeklySchedule={data.weeklySchedule}
+          latestPosts={data.latestPosts}
+          popularRecommendations={data.popularRecommendations}
+        />
       </div>
     </div>
   );

@@ -119,7 +119,7 @@ export const authService = {
 
   async getPublicProfile(username: string): Promise<PublicProfile> {
     const res = await axios.get<{ success: boolean; data: PublicProfile }>(
-      `${BASE}/user/${username}?fields=userId,username,biography,profileImage,bannerImage,backgroundImage,reputation,socialAccounts,streak`
+      `${BASE}/user/${username}?fields=userId,username,biography,profileImage,bannerImage,backgroundImage,reputation,socialAccounts,streak,role`
     );
     return res.data.data;
   },
@@ -201,6 +201,7 @@ export interface UserProfileData {
 
 export interface PublicProfile {
   userId: number;
+  role?: string;
   username: string;
   biography?: string;
   profileImage?: string;

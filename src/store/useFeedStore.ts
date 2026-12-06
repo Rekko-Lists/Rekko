@@ -10,8 +10,15 @@ export interface Post {
   id:            string;
   user:          string;
   avatar?:       string;
+  /** Rol del autor; solo se pinta si es parte del equipo. */
+  role?:         string;
   time:          string;
   relatedAnimes: RelatedAnime[];
+  /** 'RECOMMENDATION' recommends its animes; 'POST' is a free post. */
+  type:          'POST' | 'RECOMMENDATION';
+  title:         string;
+  body?:         string;
+  /** Title or description, kept for SEO snippets and older callers. */
   text:          string;
   userImage?:    string;
   likes:         number;

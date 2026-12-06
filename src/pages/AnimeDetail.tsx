@@ -24,8 +24,8 @@ import { absoluteUrl, pageJsonLd } from "@/components/seo/jsonLd";
 const styles = {
   page: "min-h-full bg-app-bg font-gabarito relative overflow-x-hidden",
   bgClouds:
-    "hidden min-[1900px]:block min-[2600px]:hidden absolute inset-x-0 bottom-0 z-0 h-[clamp(450px,23.44vw,600px)] w-full bg-no-repeat bg-[length:100%_auto] pointer-events-none",
-  container: "relative z-10 max-w-[1500px] mx-auto px-4 py-6 sm:px-[6%] sm:py-8",
+    "hidden xl:block min-[2600px]:hidden absolute inset-x-0 bottom-0 z-0 h-[clamp(300px,23.44vw,600px)] w-full bg-no-repeat bg-[length:100%_auto] pointer-events-none",
+  container: "relative z-10 max-w-[1500px] mx-auto px-4 py-6 sm:px-[6%] sm:py-8 xl:pb-[13vw] min-[1900px]:pb-8 min-[2600px]:pb-8",
   rowMain: "grid grid-cols-1 gap-8 items-start xl:grid-cols-[209px_minmax(0,1fr)]",
   leftCol: "flex flex-col gap-3 items-center xl:items-stretch",
   contentGrid: "grid grid-cols-1 gap-y-6 items-start xl:grid-cols-[minmax(0,1fr)_430px] xl:gap-x-8",
@@ -177,7 +177,7 @@ export default function AnimeDetail() {
         className={styles.bgClouds}
         style={{
           backgroundImage: "url(/rekko_clouds_fullhd.png)",
-          backgroundPosition: "center clamp(-370px,-14.45vw,-278px)",
+          backgroundPosition: "center clamp(-370px,-14.45vw,-185px)",
         }}
         aria-hidden
       />

@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
+import { isStaff } from "@/lib/roles";
 import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
 import { useAuthStore } from "@/store/useAuthStore";
 import MainLayout from "@/components/layout/MainLayout";
@@ -44,7 +45,7 @@ function ProtectedRoute() {
 function AdminProtectedRoute() {
   const user = useAuthStore((s) => s.user);
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== 'ADMIN') return <Navigate to="/feed" replace />;
+  if (!isStaff(user.role)) return <Navigate to="/feed" replace />;
   return <Outlet />;
 }
 

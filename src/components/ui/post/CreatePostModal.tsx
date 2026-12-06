@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect, useCallback, useId } from 'react';
 import { X, ImageIcon } from 'lucide-react';
-import { createPost } from '@/lib/postService';
+import { createPost, type PostType } from '@/lib/postService';
+import { usePostComposer } from '@/store/usePostComposer';
 import { searchAnimes } from '@/lib/searchService';
 import { extractApiError } from '@/lib/apiErrors';
 import type { Anime } from '@/types/anime';
@@ -15,9 +16,27 @@ const SEARCH_MIN_CHARS = 3;
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  /** Which kind the modal starts on. */
+  initialType?: PostType;
 }
 
-export default function CreatePostModal({ isOpen, onClose }: Props) {
+const TYPE_OPTIONS: { value: PostType; label: string; hint: string }[] = [
+  { value: 'RECOMMENDATION', label: 'Recommendation', hint: 'Tell people what to watch' },
+  { value: 'POST', label: 'Post', hint: 'Anything else on your mind' },
+];
+
+const field =
+  'w-full rounded-btn border-[1.5px] border-border bg-app-bg text-text-main text-sm px-3 py-2.5 placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors';
+
+export default function CreatePostModal({ isOpen, onClose, initialType = 'POST' }: Props) {
+  const markPublished = usePostComposer((s) => s.markPublished);
+  const [type, setType] = useState<PostType>(initialType);
+  const isRecommendation = type === 'RECOMMENDATION';
+
+  useEffect(() => {
+    if (isOpen) setType(initialType);
+  }, [isOpen, initialType]);
+
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const onCloseRef = useRef(onClose);
@@ -225,6 +244,11 @@ export default function CreatePostModal({ isOpen, onClose }: Props) {
       setError('A title is required.');
       return;
     }
+    if (isRecommendation && selectedAnimes.length === 0) {
+      setError('Pick at least one anime to recommend.');
+      animeInputRef.current?.focus();
+      return;
+    }
     setError('');
     setLoading(true);
     try {
@@ -233,7 +257,9 @@ export default function CreatePostModal({ isOpen, onClose }: Props) {
         description: description.trim() || undefined,
         animeIds: selectedAnimes.map((a) => a.malId),
         photo,
+        type,
       });
+      markPublished();
       onClose();
     } catch (err) {
       setError(extractApiError(err, 'Could not create post. Please try again.'));
@@ -259,12 +285,12 @@ export default function CreatePostModal({ isOpen, onClose }: Props) {
         aria-modal="true"
         aria-labelledby={headingId}
         tabIndex={-1}
-        className="bg-surface rounded-[12px] shadow-card w-full max-w-2xl flex flex-col font-gabarito max-h-[90vh] overflow-y-auto"
+        className="bg-surface rounded-card border-[1.5px] border-border w-full max-w-xl flex flex-col font-gabarito max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-border">
-          <h2 id={headingId} className="text-[20px] font-semibold text-text-main">Nueva publicación</h2>
+        <div className="flex items-center justify-between px-5 pt-3 pb-2 border-b border-border-light">
+          <h2 id={headingId} className="text-[18px] font-medium text-text-main">{isRecommendation ? 'New recommendation' : 'New post'}</h2>
           <button
             className="min-w-11 min-h-11 inline-flex items-center justify-center text-text-muted hover:text-text-main transition-colors"
             onClick={onClose}
@@ -275,103 +301,53 @@ export default function CreatePostModal({ isOpen, onClose }: Props) {
         </div>
 
         {/* Body */}
-        <div className="flex flex-col gap-5 px-6 py-5">
+        <div className="flex flex-col gap-4 px-5 py-4">
 
-          {/* Title */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-medium text-text-main">Título</label>
-              <span className="text-xs text-text-muted">{MAX_TITLE - title.length} restantes</span>
-            </div>
-            <input
-              ref={titleRef}
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={MAX_TITLE}
-              placeholder="Título de tu publicación"
-              className="w-full rounded-[8px] border border-border bg-app-bg text-text-main text-sm px-3 py-2.5 placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors"
-            />
-          </div>
-
-          {/* Description */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-medium text-text-main">Descripción</label>
-              <span className="text-xs text-text-muted">{MAX_DESC - description.length} restantes</span>
-            </div>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              maxLength={MAX_DESC}
-              placeholder="¿De qué quieres hablar?"
-              rows={4}
-              className="w-full rounded-[8px] border border-border bg-app-bg text-text-main text-sm px-3 py-2.5 placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors resize-y"
-            />
-          </div>
-
-          {/* Image upload */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-text-main">Imagen</label>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="hidden"
-              onChange={handleFileChange}
-            />
-
-            {photoPreview ? (
-              <div className="relative w-full">
-                <img
-                  src={photoPreview}
-                  alt="Preview"
-                  className="w-full max-h-48 object-cover rounded-[8px] border border-border"
-                />
+          {/* Kind of post */}
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Kind of post">
+            {TYPE_OPTIONS.map((option) => {
+              const active = option.value === type;
+              return (
                 <button
-                  className="absolute top-2 right-2 min-w-11 min-h-11 flex items-center justify-center bg-black/60 text-white rounded-full hover:bg-black/80 transition-colors"
-                  onClick={removePhoto}
-                  aria-label="Remove image"
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setType(option.value)}
+                  className={`rounded-btn border-[1.5px] px-3 py-2 text-left transition-colors ${
+                    active ? 'border-primary bg-primary/10' : 'border-border hover:border-text-secondary'
+                  }`}
                 >
-                  <X size={14} />
+                  <span className="block text-sm font-medium text-text-main">{option.label}</span>
+                  <span className="block text-xs text-text-muted">{option.hint}</span>
                 </button>
-              </div>
-            ) : (
-              <div
-                className="border-2 border-dashed border-border rounded-[8px] flex flex-col items-center justify-center gap-2 py-6 cursor-pointer hover:border-primary transition-colors"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <ImageIcon size={24} className="text-text-muted" />
-                <span className="text-sm text-text-muted">Click para añadir imagen</span>
-                <span className="text-xs text-text-muted">JPG, PNG, WebP · Máx. 2 MB</span>
-              </div>
-            )}
-
-            {imageError && (
-              <p className="text-xs text-status-red">{imageError}</p>
-            )}
+              );
+            })}
           </div>
 
+{isRecommendation && (<>
           {/* Related animes */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-medium text-text-main">Animes relacionados</label>
+              <label className="text-sm font-medium text-text-main">{isRecommendation ? 'What are you recommending?' : 'Animes mentioned'}{!isRecommendation && <span className="font-normal text-text-muted"> (optional)</span>}</label>
               <span className="text-xs text-text-muted">{selectedAnimes.length}/{MAX_ANIMES}</span>
             </div>
 
             {/* Selected chips */}
             {selectedAnimes.length > 0 && (
               <div className="flex flex-wrap gap-2">
-                {selectedAnimes.map((anime) => (
+                {selectedAnimes.map((anime, index) => (
                   <span
                     key={anime.malId}
-                    className="flex items-center gap-1.5 bg-primary/10 text-primary text-xs font-medium rounded-pill px-3 py-1"
+                    className={`flex items-center gap-1.5 border text-text-main text-xs rounded-[4px] pl-2.5 ${
+                      isRecommendation && index === 0 ? 'border-primary bg-primary/10' : 'border-border-light bg-app-bg'
+                    }`}
                   >
+                    {isRecommendation && index === 0 && <span className="font-medium text-primary-dark">Main</span>}
                     {anime.name}
                     <button
                       onClick={() => removeAnime(anime.malId)}
-                      className="min-w-11 min-h-11 inline-flex items-center justify-center hover:text-primary/70 transition-colors"
+                      className="h-8 w-8 inline-flex items-center justify-center text-text-muted hover:text-status-red transition-colors"
                       aria-label={`Remove ${anime.name}`}
                     >
                       <X size={12} />
@@ -389,18 +365,18 @@ export default function CreatePostModal({ isOpen, onClose }: Props) {
                   type="text"
                   value={animeQuery}
                   onChange={handleAnimeQueryChange}
-                  placeholder="Buscar anime... (mín. 3 caracteres)"
-                  className="w-full rounded-[8px] border border-border bg-app-bg text-text-main text-sm px-3 py-2.5 placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors"
+                  placeholder={isRecommendation && selectedAnimes.length > 0 ? 'Add other animes you mention' : 'Search an anime by name'}
+                  className={`${field}`}
                 />
               </div>
             )}
             {(animeResults.length > 0 || searchLoading) && (
               <div
                 ref={resultsRef}
-                className="bg-surface border border-border rounded-[8px] shadow-card max-h-48 overflow-y-auto"
+                className="bg-surface border border-border rounded-btn shadow-card max-h-48 overflow-y-auto"
               >
                 {searchLoading && (
-                  <div className="px-3 py-2 text-sm text-text-muted">Buscando...</div>
+                  <div className="px-3 py-2 text-sm text-text-muted">Searching...</div>
                 )}
                 {!searchLoading && animeResults.map((anime) => (
                   <button
@@ -421,10 +397,163 @@ export default function CreatePostModal({ isOpen, onClose }: Props) {
               </div>
             )}
           </div>
+
+</>)}
+
+          {/* Title */}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium text-text-main">{isRecommendation ? 'Headline' : 'Title'}</label>
+              <span className="text-xs text-text-muted">{MAX_TITLE - title.length}</span>
+            </div>
+            <input
+              ref={titleRef}
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={MAX_TITLE}
+              placeholder={isRecommendation ? 'Why should people watch it, in one line' : 'Give it a title'}
+              className={`${field}`}
+            />
+          </div>
+
+          {/* Description */}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium text-text-main">{isRecommendation ? 'Your pitch' : 'Text'}</label>
+              <span className="text-xs text-text-muted">{MAX_DESC - description.length}</span>
+            </div>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={MAX_DESC}
+              placeholder={isRecommendation ? 'What makes it worth the time? No spoilers.' : 'What do you want to talk about?'}
+              rows={isRecommendation ? 4 : 6}
+              className={`${field} resize-y`}
+            />
+          </div>
+
+          {/* Image upload */}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-text-main">Image <span className="font-normal text-text-muted">(optional)</span></label>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handleFileChange}
+            />
+
+            {photoPreview ? (
+              <div className="relative w-full">
+                <img
+                  src={photoPreview}
+                  alt="Preview"
+                  className="w-full max-h-48 object-cover rounded-btn border border-border"
+                />
+                <button
+                  className="absolute top-2 right-2 min-w-11 min-h-11 flex items-center justify-center bg-black/60 text-white rounded-full hover:bg-black/80 transition-colors"
+                  onClick={removePhoto}
+                  aria-label="Remove image"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <div
+                className="border-[1.5px] border-dashed border-border rounded-btn flex items-center justify-center gap-2 py-3 cursor-pointer hover:border-primary transition-colors"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <ImageIcon size={18} className="text-text-muted" />
+                <span className="text-sm text-text-muted">Add an image</span>
+                <span className="text-xs text-text-muted">· JPG, PNG or WebP, up to 2 MB</span>
+              </div>
+            )}
+
+            {imageError && (
+              <p className="text-xs text-status-red">{imageError}</p>
+            )}
+          </div>
+
+{!isRecommendation && (<>
+          {/* Related animes */}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium text-text-main">{isRecommendation ? 'What are you recommending?' : 'Animes mentioned'}{!isRecommendation && <span className="font-normal text-text-muted"> (optional)</span>}</label>
+              <span className="text-xs text-text-muted">{selectedAnimes.length}/{MAX_ANIMES}</span>
+            </div>
+
+            {/* Selected chips */}
+            {selectedAnimes.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {selectedAnimes.map((anime, index) => (
+                  <span
+                    key={anime.malId}
+                    className={`flex items-center gap-1.5 border text-text-main text-xs rounded-[4px] pl-2.5 ${
+                      isRecommendation && index === 0 ? 'border-primary bg-primary/10' : 'border-border-light bg-app-bg'
+                    }`}
+                  >
+                    {isRecommendation && index === 0 && <span className="font-medium text-primary-dark">Main</span>}
+                    {anime.name}
+                    <button
+                      onClick={() => removeAnime(anime.malId)}
+                      className="h-8 w-8 inline-flex items-center justify-center text-text-muted hover:text-status-red transition-colors"
+                      aria-label={`Remove ${anime.name}`}
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Search results remain in the modal's scrollable flow. */}
+            {selectedAnimes.length < MAX_ANIMES && (
+              <div className="relative">
+                <input
+                  ref={animeInputRef}
+                  type="text"
+                  value={animeQuery}
+                  onChange={handleAnimeQueryChange}
+                  placeholder={isRecommendation && selectedAnimes.length > 0 ? 'Add other animes you mention' : 'Search an anime by name'}
+                  className={`${field}`}
+                />
+              </div>
+            )}
+            {(animeResults.length > 0 || searchLoading) && (
+              <div
+                ref={resultsRef}
+                className="bg-surface border border-border rounded-btn shadow-card max-h-48 overflow-y-auto"
+              >
+                {searchLoading && (
+                  <div className="px-3 py-2 text-sm text-text-muted">Searching...</div>
+                )}
+                {!searchLoading && animeResults.map((anime) => (
+                  <button
+                    key={anime.malId}
+                    className="w-full flex items-center gap-3 px-3 py-2 hover:bg-app-bg transition-colors text-left"
+                     onClick={() => addAnime(anime)}
+                  >
+                    {anime.imgMedium && (
+                      <img
+                        src={anime.imgMedium}
+                        alt={anime.name}
+                        className="w-8 h-10 object-cover rounded-[4px] flex-shrink-0"
+                      />
+                    )}
+                    <span className="text-sm text-text-main line-clamp-2">{anime.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+</>)}
         </div>
 
         {/* Footer */}
-        <div className="flex flex-col gap-3 px-6 pb-5">
+        <div className="flex flex-col gap-3 px-5 pb-4">
           {error && (
             <p className="text-xs text-status-red text-center">{error}</p>
           )}
@@ -435,20 +564,20 @@ export default function CreatePostModal({ isOpen, onClose }: Props) {
               onClick={onClose}
               disabled={loading}
             >
-              Cancelar
+              Cancel
             </button>
             <button
               onClick={handleSubmit}
-              disabled={loading || !title.trim()}
-              className="bg-gradient-cta text-white font-gabarito font-medium text-sm rounded-pill px-6 py-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer border-none transition-opacity"
+              disabled={loading || !title.trim() || (isRecommendation && selectedAnimes.length === 0)}
+              className="bg-gradient-cta text-white font-gabarito font-medium text-sm rounded-btn px-5 h-10 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer border-none transition-opacity"
             >
               {loading ? (
                 <span className="flex items-center gap-2">
                   <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                  Publicando...
+                  Publishing...
                 </span>
               ) : (
-                'Publicar'
+                isRecommendation ? 'Recommend' : 'Publish'
               )}
             </button>
           </div>

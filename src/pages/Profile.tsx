@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import RoleTag from '@/components/ui/common/RoleTag';
 import { Edit, Settings as SettingsIcon, Image, Flame } from 'lucide-react';
 import {
   FaTwitter, FaInstagram, FaGithub, FaYoutube, FaTwitch,
@@ -340,6 +341,7 @@ export default function Profile() {
               <h1 className="text-[28px] font-semibold text-text-main leading-tight">
                 {profileUser?.username ?? username}
               </h1>
+              <RoleTag role={profileUser?.role} className="!h-[22px] !px-2 !text-[12px]" />
               {/* Animedle streak */}
               <span
                 className="inline-flex items-center gap-1.5 bg-primary/10 border border-primary/30 text-primary rounded-pill px-3 py-1 text-sm font-semibold"

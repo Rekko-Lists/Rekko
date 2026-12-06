@@ -11,16 +11,18 @@ interface Props {
 }
 
 const styles = {
-  container: 'relative w-full',
+  // scroll-mt leaves room for the sticky top bar when the field is scrolled up.
+  container: 'relative w-full scroll-mt-[76px]',
   inputRow: 'flex items-center w-full',
-  input: 'flex-1 h-[47px] border border-border rounded-l-btn px-4 bg-surface text-sm text-text-main placeholder:text-text-muted shadow-input focus:outline-none focus:border-primary transition-colors disabled:bg-app-bg disabled:cursor-not-allowed',
-  submitBtn: 'h-[47px] px-5 bg-gradient-cta text-white text-sm font-semibold rounded-r-btn hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed',
+  // 16px text on phones: anything smaller makes iOS zoom the page on focus.
+  input: 'min-w-0 flex-1 h-12 border-[1.5px] border-r-0 border-border rounded-l-btn px-3.5 bg-surface font-gabarito text-base text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors disabled:bg-app-bg disabled:cursor-not-allowed sm:text-sm',
+  submitBtn: 'h-12 min-w-[84px] flex-none px-5 bg-gradient-cta text-white text-sm font-medium rounded-r-btn hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed',
   spinner: 'w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin inline-block',
-  dropdown: 'absolute top-full left-0 right-0 z-50 mt-1 bg-surface border border-border rounded-btn shadow-card max-h-52 overflow-y-auto',
-  dropdownLoading: 'px-4 py-2.5 text-sm text-text-muted',
-  dropdownItem: 'w-full flex items-center gap-3 px-4 py-2.5 hover:bg-app-bg transition-colors text-left cursor-pointer',
-  dropdownCover: 'w-8 h-10 object-cover rounded-card flex-shrink-0',
-  dropdownName: 'text-sm text-text-main line-clamp-2',
+  dropdown: 'absolute top-full left-0 right-0 z-30 mt-1 bg-surface border-[1.5px] border-border rounded-card max-h-56 overflow-y-auto overscroll-contain sm:max-h-72',
+  dropdownLoading: 'px-3.5 py-3 text-sm text-text-muted',
+  dropdownItem: 'w-full min-h-[48px] flex items-center gap-3 px-3.5 py-1.5 border-b border-border-light last:border-b-0 hover:bg-app-bg transition-colors text-left cursor-pointer',
+  dropdownCover: 'rk-cover w-8 h-10 rounded-[3px] flex-shrink-0',
+  dropdownName: 'text-sm leading-snug text-text-main line-clamp-2',
 };
 
 export default function AnimeGuessInput({ onGuess, disabled = false }: Props) {
@@ -89,6 +91,17 @@ export default function AnimeGuessInput({ onGuess, disabled = false }: Props) {
     }, DEBOUNCE_MS);
   }
 
+  // On phones and tablets, bring the field to the top of the screen once the
+  // keyboard is up, so the suggestion list is not hidden underneath it.
+  function handleFocus() {
+    if (results.length > 0) setShowDropdown(true);
+    if (!window.matchMedia('(max-width: 1023px)').matches) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.setTimeout(() => {
+      containerRef.current?.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+    }, 250);
+  }
+
   function selectAnime(name: string) {
     setInputValue('');
     setResults([]);
@@ -119,8 +132,14 @@ export default function AnimeGuessInput({ onGuess, disabled = false }: Props) {
           value={inputValue}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
-          onFocus={() => results.length > 0 && setShowDropdown(true)}
-          placeholder="Anime name... (min. 3 characters)"
+          onFocus={handleFocus}
+          placeholder="Type an anime name"
+          aria-label="Your guess"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          enterKeyHint="send"
           disabled={disabled}
           className={styles.input}
         />

@@ -2,9 +2,14 @@ import { Outlet } from 'react-router-dom';
 import { useLayoutEffect, useRef } from 'react';
 import Navbar from './Navbar';
 import BottomNav from './BottomNav';
+import ChristmasDecor from '@/components/seasonal/ChristmasDecor';
+import WhatsNewModal from '@/components/whatsnew/WhatsNewModal';
+import CreatePostModal from '@/components/ui/post/CreatePostModal';
+import { usePostComposer } from '@/store/usePostComposer';
 
 export default function MainLayout() {
   const headerRef = useRef<HTMLDivElement>(null);
+  const composer = usePostComposer();
 
   useLayoutEffect(() => {
     const header = headerRef.current;
@@ -38,6 +43,9 @@ export default function MainLayout() {
         <Outlet />
       </main>
       <BottomNav />
+      <ChristmasDecor />
+      <WhatsNewModal />
+      <CreatePostModal isOpen={composer.isOpen} onClose={composer.close} initialType={composer.type} />
     </div>
   );
 }

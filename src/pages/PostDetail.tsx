@@ -22,7 +22,6 @@ import {
 } from "@/lib/postService";
 import { extractApiError } from "@/lib/apiErrors";
 import { useAuthStore } from "@/store/useAuthStore";
-import { getLatestAnimeNews, type AnimeNewsItem } from "@/lib/animeNewsService";
 import type { RecommendationItem } from "@/components/ui/feed/PopularRecommendationsCard";
 import PostDetailArticle from "@/components/ui/post-detail/PostDetailArticle";
 import CommentComposer from "@/components/ui/post-detail/CommentComposer";
@@ -36,7 +35,7 @@ const COMMENTS_LIMIT = 30;
 const styles = {
   page: "min-h-full bg-app-bg font-gabarito",
   shell:
-    "mx-auto grid max-w-[1500px] grid-cols-1 gap-5 px-4 min-h-[calc(100vh-136px)] xl:grid-cols-[260px_minmax(0,920px)_260px] xl:px-[4%]",
+    "mx-auto grid max-w-[1500px] grid-cols-1 gap-5 px-4 min-h-[calc(100vh-var(--header-height,70px))] xl:grid-cols-[260px_minmax(0,920px)_260px] xl:px-[4%]",
   main: "min-w-0 border-x border-border bg-app-bg",
   state: "px-6 py-8 text-center text-text-muted",
   error: "px-6 py-8 text-center text-status-red",
@@ -126,7 +125,6 @@ export default function PostDetail() {
     const timer = window.setTimeout(() => setCopied(false), 2000);
     return () => window.clearTimeout(timer);
   }, [copied]);
-  const [news, setNews] = useState<AnimeNewsItem[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
   const [activeReplyId, setActiveReplyId] = useState<number | null>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -177,12 +175,6 @@ export default function PostDetail() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const malIds = post?.animes.map((anime) => anime.malId) ?? [52991, 5114, 9253, 30276];
-    void getLatestAnimeNews(malIds, 7, controller.signal).then((items) => {
-      if (!controller.signal.aborted) setNews(items);
-    }).catch(() => {
-      if (!controller.signal.aborted) setNews([]);
-    });
     void getPopularPosts(5, controller.signal).then((posts) => {
       if (controller.signal.aborted) return;
       setRecommendations(posts.map((item) => ({
@@ -401,8 +393,12 @@ export default function PostDetail() {
     post.description?.slice(0, 155) ||
     `Read this anime recommendation and discussion on Rekko.`;
 
+  // El equipo de moderacion puede retirar posts ajenos.
   const isOwner = Boolean(
-    currentUser && post.user?.username === currentUser.username,
+    currentUser &&
+      (post.user?.username === currentUser.username ||
+        currentUser.role === 'ADMIN' ||
+        currentUser.role === 'MODERATOR'),
   );
 
   return (
@@ -447,7 +443,7 @@ export default function PostDetail() {
         ]}
       />
       <div className={styles.shell}>
-        <PostDetailSidebar side="left" news={news} />
+        <PostDetailSidebar side="left" />
         <main className={styles.main}>
           <PostDetailArticle
             post={post}

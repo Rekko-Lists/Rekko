@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { isStaff } from '@/lib/roles';
+import { Link, useNavigate } from "react-router-dom";
 
-import AnimeNewsCard from "@/components/ui/feed/AnimeNewsCard";
+import NewsWidget from "@/components/ui/feed/widgets/NewsWidget";
 import ReputationLeaderboard from "@/components/ui/feed/ReputationLeaderboard";
 import PopularRecommendationsCard from "@/components/ui/feed/PopularRecommendationsCard";
 import AnimeListWidget from "@/components/ui/feed/widgets/AnimeListWidget";
@@ -11,9 +12,6 @@ import type { SiteLinkItem } from "@/components/ui/common/SiteLinks";
 import { useAuthStore } from "@/store/useAuthStore";
 import type { RecommendationItem } from "@/components/ui/feed/PopularRecommendationsCard";
 
-import MarkdownRenderer from "@/components/ui/common/MarkdownRenderer";
-
-import { getLatestAnimeNews, type AnimeNewsItem } from "@/lib/animeNewsService";
 import { getPopularPosts } from "@/lib/postService";
 import { getTopReputationUsers } from "@/lib/userService";
 
@@ -26,7 +24,6 @@ import {
     getTopUpcomingAnimes,
 } from "@/lib/animeService";
 
-import aboutMarkdown from "@/content/rules.md?raw";
 import {
     organizationJsonLd,
     pageJsonLd,
@@ -34,7 +31,6 @@ import {
 } from "@/components/seo/jsonLd";
 import Seo from "@/components/seo/Seo";
 
-const NEWS_FALLBACK_MAL_IDS = [52991, 5114, 9253, 30276];
 
 const BASE_SITE_LINKS: SiteLinkItem[] = [
     { label: "Rules of the site", icon: "Book",     href: "/rules" },
@@ -42,29 +38,109 @@ const BASE_SITE_LINKS: SiteLinkItem[] = [
     { label: "FAQ",               icon: "Question", href: "/faq"   },
 ];
 
+const ALLOWED = [
+    "Sharing opinions",
+    "Recommending anime",
+    "Respectful discussions",
+    "Posting fan art",
+];
+
+const PROHIBITED = ["Harassment", "Discrimination", "Unmarked spoilers", "Spam"];
+
+const RULE_GROUPS = [
+    {
+        title: "Respect and community conduct",
+        start: 1,
+        rules: [
+            {
+                title: "No harassment or bullying",
+                body: "This covers personal insults, threats, ongoing harassment and coordinated harassment campaigns.",
+                consequence: "suspension",
+            },
+            {
+                title: "No discrimination or hate speech",
+                body: "This covers racism, xenophobia, homophobia and hate messages.",
+                consequence: "permanent ban",
+            },
+            {
+                title: "No toxic behavior",
+                body: "This covers constant provocation, repeated insults and destructive behavior.",
+                consequence: "warning",
+            },
+        ],
+    },
+    {
+        title: "Appropriate content",
+        start: 4,
+        rules: [
+            {
+                title: "No sexual content",
+                body: "Explicit sexual content is not allowed.",
+                consequence: "permanent ban",
+            },
+            {
+                title: "Mark your spoilers",
+                body: "Always use spoiler tags when discussing major plot points.",
+                consequence: "warning",
+            },
+            {
+                title: "No graphic violence",
+                body: "Extreme gore or real-life violent content is not allowed.",
+                consequence: "suspension",
+            },
+        ],
+    },
+];
+
+const LEVELS = [
+    { name: "Warning", text: "Private notice" },
+    { name: "Suspension", text: "3 to 30 days" },
+    { name: "Ban", text: "Permanent" },
+];
+
 const styles = {
-    page: "flex flex-col px-4 font-gabarito min-h-full items-stretch lg:flex-row lg:items-start lg:px-[6%]",
+    page: "mx-auto grid w-full max-w-[1280px] grid-cols-1 gap-5 px-3 pb-8 pt-4 font-gabarito lg:grid-cols-[250px_minmax(0,1fr)_280px] lg:gap-6 lg:px-6 lg:pt-5",
     sidebar:
-        "hidden lg:flex flex-col gap-4 py-4 lg:sticky lg:top-[136px] lg:max-h-[calc(100vh-148px)] lg:w-[231px] lg:flex-shrink-0 lg:overflow-y-auto lg:py-6",
-    center: "flex-1 flex flex-col gap-4 min-w-0 py-6",
-    divider: "hidden w-[1.5px] bg-black/15 self-stretch mx-5 lg:block",
+        "hidden flex-col gap-4 lg:sticky lg:top-[calc(var(--header-height,70px)+20px)] lg:flex lg:max-h-[calc(100vh-var(--header-height,70px)-32px)] lg:self-start lg:overflow-y-auto",
+    links: "px-1",
+    center: "mx-auto w-full min-w-0 max-w-[720px]",
+    sheet: "rk-card px-5 py-6 sm:px-8 sm:py-8",
+    title: "rk-heading pb-3 text-[30px] sm:text-[34px]",
+    lead: "mt-4 text-[17px] leading-7 text-text-secondary",
+    h2: "rk-heading mt-10",
+    h3: "mt-6 text-[16px] font-semibold leading-snug text-text-main",
+    p: "mt-3 text-[15px] leading-7 text-text-main",
+    footer: "mt-10 border-t border-border-light pt-4 text-[13px] leading-6 text-text-muted",
+    footerLink: "underline-offset-2 hover:text-text-main hover:underline",
+    seeAlso: "mt-2 flex flex-wrap gap-x-4 gap-y-1 lg:hidden",
+    summary: "mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2",
+    summaryLabel: "text-[14px] font-semibold text-text-main",
+    summaryList: "mt-1.5 list-disc pl-5 text-[15px] leading-7 text-text-main marker:text-text-muted",
+    group: "mt-6 text-[13px] font-medium text-text-secondary",
+    rules: "mt-2 list-decimal pl-7 marker:text-[17px] marker:font-semibold marker:text-primary-dark",
+    rule: "border-t border-border-light py-4 pl-1.5 first:border-t-0 first:pt-2",
+    ruleTitle: "text-[16px] font-semibold leading-snug text-text-main",
+    ruleBody: "mt-1 text-[15px] leading-7 text-text-main",
+    ruleMeta: "mt-1 text-[14px] leading-6 text-text-secondary",
+    levels: "mt-4 border-y border-border-light",
+    level: "flex items-baseline gap-4 border-t border-border-light py-2.5 text-[15px] leading-6 first:border-t-0",
+    levelName: "w-28 shrink-0 font-semibold text-text-main",
+    levelText: "text-text-main",
+    plain: "mt-3 list-disc pl-5 text-[15px] leading-7 text-text-main marker:text-text-muted",
 };
 
 export default function Rules() {
     const navigate = useNavigate();
-    const contentRef = useRef<HTMLDivElement>(null);
     const user = useAuthStore((s) => s.user);
     const siteLinks = useMemo<SiteLinkItem[]>(
         () => [
             ...BASE_SITE_LINKS,
-            ...(user?.role === 'ADMIN'
+            ...(isStaff(user?.role)
                 ? [{ label: 'Admin Panel', icon: 'Shield', href: '/admin' }]
                 : []),
         ],
         [user?.role],
     );
-
-    const [news, setNews] = useState<AnimeNewsItem[]>([]);
     const [leaderboard, setLeaderboard] = useState<
         { rank: number; user: string; hearts: number; avatar?: string }[]
     >([]);
@@ -119,54 +195,7 @@ export default function Rules() {
     }, [randomWidgetLoaders]);
 
     useEffect(() => {
-        const table = contentRef.current?.querySelector("table");
-        const container = table?.parentElement;
-        if (!table || !container) return;
-
-        const hint = document.createElement("p");
-        hint.id = "rules-table-scroll-hint";
-        hint.className = "text-sm font-semibold text-base-content mb-2";
-        hint.textContent = "Scroll horizontally to see the full table (use the arrow keys).";
-        hint.hidden = true;
-        container.before(hint);
-        container.classList.add("focus-visible:outline", "focus-visible:outline-2", "focus-visible:outline-offset-2", "focus-visible:outline-primary");
-
-        const update = () => {
-            const overflowing = container.scrollWidth > container.clientWidth;
-            hint.hidden = !overflowing;
-            if (overflowing) {
-                container.setAttribute("tabindex", "0");
-                container.setAttribute("role", "region");
-                container.setAttribute("aria-label", "Rules summary table");
-                container.setAttribute("aria-describedby", hint.id);
-            } else {
-                container.removeAttribute("tabindex");
-                container.removeAttribute("role");
-                container.removeAttribute("aria-label");
-                container.removeAttribute("aria-describedby");
-            }
-        };
-        const observer = new ResizeObserver(update);
-        observer.observe(container);
-        observer.observe(table);
-        update();
-        return () => {
-            observer.disconnect();
-            hint.remove();
-            container.classList.remove("focus-visible:outline", "focus-visible:outline-2", "focus-visible:outline-offset-2", "focus-visible:outline-primary");
-            container.removeAttribute("tabindex");
-            container.removeAttribute("role");
-            container.removeAttribute("aria-label");
-            container.removeAttribute("aria-describedby");
-        };
-    }, []);
-
-    useEffect(() => {
         const controller = new AbortController();
-
-        void getLatestAnimeNews(NEWS_FALLBACK_MAL_IDS, 5, controller.signal)
-            .then(setNews)
-            .catch(() => setNews([]));
 
         getTopReputationUsers(4, controller.signal)
             .then((users) => {
@@ -244,22 +273,93 @@ export default function Rules() {
                 ]}
             />
             <aside className={styles.sidebar}>
-                <AnimeNewsCard items={news} />
+                <NewsWidget limit={5} />
 
                 {randomWidgets[0] && <AnimeListWidget {...randomWidgets[0]} />}
 
-                <SiteLinks items={siteLinks} />
+                <div className={styles.links}>
+                    <SiteLinks items={siteLinks} />
+                </div>
             </aside>
 
-            <div className={styles.divider} />
-
             <main className={styles.center}>
-                <div ref={contentRef} className="rounded-card border border-border bg-surface p-8">
-                    <MarkdownRenderer content={aboutMarkdown} />
-                </div>
-            </main>
+                <article className={styles.sheet}>
+                    <h1 className={styles.title}>Rules of the site</h1>
+                    <p className={styles.lead}>
+                        These guidelines exist to keep the community healthy, safe and enjoyable for everyone.
+                    </p>
 
-            <div className={styles.divider} />
+                    <h2 className={styles.h2}>Quick summary</h2>
+                    <div className={styles.summary}>
+                        <div>
+                            <p className={styles.summaryLabel}>Allowed</p>
+                            <ul className={styles.summaryList}>
+                                {ALLOWED.map((item) => (
+                                    <li key={item}>{item}</li>
+                                ))}
+                            </ul>
+                        </div>
+                        <div>
+                            <p className={styles.summaryLabel}>Prohibited</p>
+                            <ul className={styles.summaryList}>
+                                {PROHIBITED.map((item) => (
+                                    <li key={item}>{item}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+
+                    <h2 className={styles.h2}>The rules</h2>
+                    {RULE_GROUPS.map((group) => (
+                        <section key={group.title} aria-label={group.title}>
+                            <h3 className={styles.group}>{group.title}</h3>
+                            <ol start={group.start} className={styles.rules}>
+                                {group.rules.map((rule) => (
+                                    <li key={rule.title} className={styles.rule}>
+                                        <p className={styles.ruleTitle}>{rule.title}</p>
+                                        <p className={styles.ruleBody}>{rule.body}</p>
+                                        <p className={styles.ruleMeta}>Consequence: {rule.consequence}</p>
+                                    </li>
+                                ))}
+                            </ol>
+                        </section>
+                    ))}
+
+                    <h2 className={styles.h2}>Enforcement</h2>
+                    <dl className={styles.levels}>
+                        {LEVELS.map((level) => (
+                            <div key={level.name} className={styles.level}>
+                                <dt className={styles.levelName}>{level.name}</dt>
+                                <dd className={styles.levelText}>{level.text}</dd>
+                            </div>
+                        ))}
+                    </dl>
+
+                    <h2 className={styles.h2}>How moderation works</h2>
+                    <ul className={styles.plain}>
+                        <li>Anyone can report a post from its "..." menu.</li>
+                        <li>Moderators carry a lime "Moderator" tag and can remove content.</li>
+                        <li>Admins carry an orange "Admin" tag.</li>
+                        <li>Collaborators create the daily Animedle challenges.</li>
+                    </ul>
+
+                    <h2 className={styles.h2}>Mistakes and appeals</h2>
+                    <h3 className={styles.h3}>What happens if I make a mistake?</h3>
+                    <p className={styles.p}>Minor first-time violations will usually result in a warning.</p>
+                    <h3 className={styles.h3}>Can I appeal?</h3>
+                    <p className={styles.p}>Yes. You have 30 days to submit an appeal.</p>
+
+                    <footer className={styles.footer}>
+                        <a href="https://github.com/Rekko-Lists" className={styles.footerLink}>
+                            © 2026 Rekko · Made for the anime community.
+                        </a>
+                        <nav aria-label="More about Rekko" className={styles.seeAlso}>
+                        <Link to="/about" className="rk-link">About</Link>
+                        <Link to="/faq" className="rk-link">FAQ</Link>
+                        </nav>
+                    </footer>
+                </article>
+            </main>
 
             <aside className={styles.sidebar}>
                 <ReputationLeaderboard

@@ -16,7 +16,7 @@ interface Props {
 
 const PHOTO_ORDER = ['hard', 'medium', 'easy', 'veryEasy'] as const;
 
-const DIFFICULTY_LABELS = ['HARD', 'MEDIUM', 'EASY', 'VERY EASY'];
+const DIFFICULTY_LABELS = ['Hard', 'Medium', 'Easy', 'Very easy'];
 
 const DIFFICULTY_COLORS = [
   'bg-status-red/90 text-white',
@@ -31,11 +31,12 @@ const styles = {
   image:      'absolute inset-0 w-full h-full object-cover transition-opacity duration-300',
   noImage:    'absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/70 text-sm bg-black/20',
   // Nav bar at the bottom — stays in the dark area
-  navBar:     'flex items-center justify-between px-4 py-2.5 bg-black/50 backdrop-blur-sm flex-shrink-0',
-  navBtn:     'flex items-center gap-1.5 px-4 py-1.5 rounded-btn bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-colors disabled:opacity-30 disabled:cursor-not-allowed select-none',
+  navBar:     'flex items-center justify-between gap-2 px-2 py-2 bg-black/60 flex-shrink-0 sm:px-3',
+  navBtn:     'flex h-10 min-w-10 items-center justify-center gap-1 px-2.5 rounded-btn bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-colors disabled:opacity-30 disabled:cursor-not-allowed select-none sm:px-3.5',
+  navBtnText: 'hidden min-[400px]:inline',
   navCenter:  'flex flex-col items-center gap-0.5',
-  diffBadge:  'text-xs font-bold px-3 py-0.5 rounded-pill',
-  photoCount: 'text-[11px] text-white/55',
+  diffBadge:  'text-xs font-medium px-2 py-0.5 rounded-[5px] whitespace-nowrap',
+  photoCount: 'text-xs text-white/70 tabular-nums',
 };
 
 export default function AnimeChallengeView({
@@ -101,9 +102,10 @@ export default function AnimeChallengeView({
           onClick={goPrev}
           disabled={!canGoPrev}
           className={styles.navBtn}
+          aria-label="Previous photo"
         >
-          <ChevronLeft size={16} />
-          Previous
+          <ChevronLeft size={17} />
+          <span className={styles.navBtnText}>Previous</span>
         </button>
 
         <div className={styles.navCenter}>
@@ -119,9 +121,10 @@ export default function AnimeChallengeView({
           onClick={goNext}
           disabled={!canGoNext}
           className={styles.navBtn}
+          aria-label="Next photo"
         >
-          Next
-          <ChevronRight size={16} />
+          <span className={styles.navBtnText}>Next</span>
+          <ChevronRight size={17} />
         </button>
       </div>
     </div>

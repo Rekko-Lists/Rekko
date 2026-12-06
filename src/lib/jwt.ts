@@ -1,6 +1,6 @@
 export interface AccessTokenClaims {
   userId: number;
-  role: 'USER' | 'MODERATOR' | 'ADMIN';
+  role: 'USER' | 'MODERATOR' | 'ADMIN' | 'COLLABORATOR';
   emailVerified: boolean;
 }
 

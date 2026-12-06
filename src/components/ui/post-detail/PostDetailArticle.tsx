@@ -1,4 +1,5 @@
 import { Heart, MessageCircle, Share2, Trash2 } from "lucide-react";
+import RoleTag from "@/components/ui/common/RoleTag";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Avatar from "@/components/ui/common/Avatar";
@@ -73,7 +74,11 @@ export default function PostDetailArticle({
           <Link to={post.user?.username ? `/profile/${post.user.username}` : "#"} className={styles.username}>
             {post.user?.username ?? "Deleted user"}
           </Link>
-          <span className={styles.time}>{formatPostTime(post.createdAt)}</span>
+          <RoleTag role={post.user?.role} />
+          <span className={styles.time}>
+            {post.type === "RECOMMENDATION" ? "Recommendation · " : ""}
+            {formatPostTime(post.createdAt)}
+          </span>
         </div>
         {isOwner && (
           <div className={styles.menuWrap} ref={menuRef}>

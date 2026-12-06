@@ -8,11 +8,11 @@ interface Props {
 }
 
 const styles = {
-  wrapper: 'flex flex-col items-center justify-center h-full gap-3 relative z-10',
-  imageBox: 'w-full h-full overflow-hidden flex items-center justify-center',
+  wrapper: 'flex flex-col items-center justify-center h-full gap-2 relative z-10',
+  imageBox: 'w-full flex-1 min-h-0 overflow-hidden flex items-center justify-center',
   image: 'w-full h-full object-cover transition-all duration-700',
-  noImage: 'text-sm text-white/50 italic',
-  hint: 'text-xs text-white/60 pb-1',
+  noImage: 'text-sm text-white/60',
+  hint: 'text-[13px] text-white/70 pb-2 px-3 text-center',
 };
 
 export default function CharacterChallengeView({ data, wrongGuesses }: Props) {
@@ -26,16 +26,16 @@ export default function CharacterChallengeView({ data, wrongGuesses }: Props) {
         <div className={styles.imageBox}>
           <img
             src={imageUrl}
-            alt="Personaje misterioso"
+            alt="Mystery character"
             className={styles.image}
             style={{ filter: `blur(${blurPx}px)` }}
           />
         </div>
       ) : (
-        <p className={styles.noImage}>Imagen no disponible</p>
+        <p className={styles.noImage}>Image not available</p>
       )}
       <p className={styles.hint}>
-        {blurPx > 0 ? `Desenfoque: ${blurPx}px — sigue intentando` : 'Imagen revelada'}
+        {blurPx > 0 ? 'Each wrong guess makes the picture sharper.' : 'Picture fully revealed.'}
       </p>
     </div>
   );

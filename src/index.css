@@ -62,3 +62,76 @@ body {
   animation-iteration-count: 1;
   animation-fill-mode: forwards;
 }
+
+/* ── Rekko kit ───────────────────────────────────────────────────────────
+   Shared building blocks for the v2 redesign. Flat sheets on paper grey,
+   hairline borders, small radius, the orange rule under headings. Colour
+   comes from cover art, not from the chrome. */
+@layer components {
+  .rk-card {
+    @apply rounded-card border-[1.5px] border-border bg-surface;
+  }
+
+  /* Section heading with the orange rule (same idea as the anime page). */
+  .rk-heading {
+    @apply relative pb-2 font-gabarito text-[20px] font-medium leading-tight text-text-main;
+  }
+  .rk-heading::after {
+    content: "";
+    @apply absolute bottom-0 left-0 h-[2px] w-12 bg-primary;
+  }
+  .rk-heading-sm {
+    @apply relative pb-1.5 font-gabarito text-[15px] font-medium leading-tight text-text-main;
+  }
+  .rk-heading-sm::after {
+    content: "";
+    @apply absolute bottom-0 left-0 h-[2px] w-8 bg-primary;
+  }
+
+  .rk-rule {
+    @apply h-px w-full bg-border-light;
+  }
+
+  .rk-btn {
+    @apply inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-btn border-[1.5px] border-border bg-surface px-3.5 font-gabarito text-sm text-text-main transition-colors hover:border-text-secondary disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .rk-btn-primary {
+    @apply inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-btn bg-gradient-cta px-4 font-gabarito text-sm text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .rk-btn-amber {
+    @apply inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-btn bg-primary px-4 font-gabarito text-sm font-medium text-white transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .rk-btn-ghost {
+    @apply inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-btn px-2.5 font-gabarito text-sm text-text-secondary transition-colors hover:bg-border-light/60 hover:text-text-main;
+  }
+
+  /* Toggle chip: filters, tabs inside a section. */
+  .rk-chip {
+    @apply inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[6px] border-[1.5px] border-border bg-surface px-2.5 font-gabarito text-[13px] text-text-secondary transition-colors hover:border-text-secondary hover:text-text-main;
+  }
+  .rk-chip-on {
+    @apply border-primary bg-primary/10 text-text-main;
+  }
+
+  .rk-input {
+    @apply h-9 w-full rounded-btn border-[1.5px] border-border bg-surface px-3 font-gabarito text-sm text-text-main placeholder:text-text-muted focus:border-primary focus:outline-none;
+  }
+  .rk-label {
+    @apply mb-1 block font-gabarito text-[13px] font-medium text-text-secondary;
+  }
+  .rk-link {
+    @apply cursor-pointer font-gabarito text-[13px] font-medium text-primary underline-offset-2 hover:text-primary-dark hover:underline;
+  }
+
+  /* Poster placeholder while a cover loads or when it is missing. */
+  .rk-cover {
+    @apply bg-gradient-to-br from-slate-300 to-slate-600 object-cover dark:from-slate-600 dark:to-slate-800;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rk-motion {
+    animation: none !important;
+    transition: none !important;
+  }
+}

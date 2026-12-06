@@ -2,8 +2,11 @@ import api from "./api";
 import type { AnimePagination } from "@/types/anime";
 import type { Post } from "@/store/useFeedStore";
 
+export type PostType = "POST" | "RECOMMENDATION";
+
 interface CreatePostParams {
   title: string;
+  type?: PostType;
   description?: string;
   animeIds?: number[];
   photo?: File | null;
@@ -17,6 +20,7 @@ export async function createPost(params: CreatePostParams): Promise<void> {
     formData.append("animeIds", JSON.stringify(params.animeIds));
   }
   if (params.photo) formData.append("postImage", params.photo);
+  if (params.type) formData.append("type", params.type);
 
   await api.post("/post", formData, {
     headers: { "Content-Type": "multipart/form-data" },
@@ -35,11 +39,12 @@ export interface PostDetailData {
   title: string;
   description: string | null;
   photo: string | null;
+  type?: PostType;
   likes: number;
   createdAt?: string | Date;
   commentCount?: number;
   userId: number | null;
-  user?: { username: string; profileImage: string } | null;
+  user?: { username: string; profileImage: string; role?: string } | null;
   animes: PostAnimeSummary[];
   hasLiked: boolean;
 }
@@ -49,7 +54,7 @@ export interface CommentData {
   message: string;
   likes: number;
   userId: number | null;
-  user?: { username: string; profileImage: string } | null;
+  user?: { username: string; profileImage: string; role?: string } | null;
   postId: number;
   parentCommentId: number | null;
   replyCount?: number;
@@ -144,12 +149,16 @@ export function toFeedPost(post: PostDetailData): Post {
     id: String(post.postId),
     user: post.user?.username ?? "Deleted user",
     avatar: post.user?.profileImage ?? undefined,
+    role: post.user?.role,
     time: formatPostTime(post.createdAt),
     relatedAnimes: post.animes.map((anime) => ({
       id: String(anime.malId),
       title: anime.name,
       cover: anime.imgMedium || anime.imgLarge || "",
     })),
+    type: post.type === "RECOMMENDATION" ? "RECOMMENDATION" : "POST",
+    title: post.title,
+    body: post.description || undefined,
     text: post.description || post.title,
     userImage: post.photo ?? undefined,
     likes: post.likes,

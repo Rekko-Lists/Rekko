@@ -1,23 +1,18 @@
 const styles = {
-  banner: "relative h-[178px] overflow-hidden rounded-card border border-border bg-primary",
-  clouds: "absolute inset-0 bg-[url('/bg-clouds-banner.png')] bg-cover bg-center bg-no-repeat opacity-95",
-  glow: "absolute inset-0 bg-[radial-gradient(circle_at_22%_30%,rgba(255,255,255,.42),transparent_35%)]",
-  copy: "relative z-10 flex h-full flex-col justify-center px-8",
-  eyebrow: "text-xs font-bold uppercase tracking-[0.28em] text-white/80",
-  title: "mt-2 max-w-[640px] text-[42px] font-black leading-none text-white drop-shadow",
-  sub: "mt-3 max-w-[520px] text-sm text-white/85",
+  banner: 'relative flex h-[110px] items-center overflow-hidden rounded-card border-[1.5px] border-border bg-[#FF8A00] sm:h-[164px]',
+  clouds: 'pointer-events-none absolute inset-0 bg-[url("/bg-clouds-banner.png")] bg-cover bg-center bg-no-repeat',
+  logo: 'relative z-10 ml-[8%] w-[260px] max-w-[42vw] object-contain drop-shadow-[0_2px_2px_rgba(0,0,0,0.18)]',
+  sword:
+    'absolute right-[6%] top-1/2 z-10 h-[92px] translate-x-[-15%] translate-y-[-40%] object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.2)] sm:h-[138px]',
 };
 
 export default function ExploreHeroBanner() {
   return (
-    <section className={styles.banner}>
-      <div className={styles.clouds} aria-hidden />
-      <div className={styles.glow} aria-hidden />
-      <div className={styles.copy}>
-        <p className={styles.eyebrow}>Explore report</p>
-        <h1 className={styles.title}>Discover what anime is moving right now</h1>
-        <p className={styles.sub}>Seasonal highlights, weekly popularity, new recommendations and ranked watch targets in one place.</p>
-      </div>
-    </section>
+    <header className={styles.banner}>
+      <div className={styles.clouds} aria-hidden="true" />
+      <h1 className="sr-only">Explore Rekko</h1>
+      <img src="/RekkoText.png" alt="Rekko" className={styles.logo} />
+      <img src="/RekkoSwordBanner.png" alt="" aria-hidden="true" className={styles.sword} />
+    </header>
   );
 }

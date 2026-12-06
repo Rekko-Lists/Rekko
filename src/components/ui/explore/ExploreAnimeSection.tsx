@@ -1,39 +1,69 @@
-import type { ReactNode } from "react";
-import type { Anime } from "@/types/anime";
-import ExploreAnimeTile from "./ExploreAnimeTile";
+import { useRef } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import type { Anime } from '@/types/anime';
+import ExploreAnimeTile from './ExploreAnimeTile';
+import { exploreStyles } from './exploreStyles';
 
 interface Props {
   title: string;
-  subtitle?: string;
   animes: Anime[];
-  action?: ReactNode;
-  columns?: "hero" | "compact";
+  seeAllLink?: string;
+  loading?: boolean;
 }
 
 const styles = {
-  section: "rounded-card border border-border bg-surface/90 p-5 shadow-sm",
-  header: "mb-4 flex items-end justify-between gap-3",
-  title: "text-[24px] font-bold leading-none text-text-main",
-  subtitle: "mt-1 text-xs text-text-muted",
-  gridHero: "grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5",
-  gridCompact: "grid grid-cols-2 gap-4 md:grid-cols-4",
+  row: 'flex snap-x gap-3 overflow-x-auto pb-2',
+  arrow: 'rk-btn-ghost hidden w-9 px-0 md:inline-flex',
+  seeAll: 'rk-link ml-2 whitespace-nowrap',
+  skeletonTile: 'w-[124px] shrink-0 sm:w-[148px]',
 };
 
-export default function ExploreAnimeSection({ title, subtitle, animes, action, columns = "hero" }: Props) {
+/** Horizontally scrollable row of posters. */
+export default function ExploreAnimeSection({ title, animes, seeAllLink, loading = false }: Props) {
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  function scrollRow(direction: 1 | -1) {
+    const row = rowRef.current;
+    if (!row) return;
+    row.scrollBy({ left: direction * row.clientWidth * 0.8, behavior: 'smooth' });
+  }
+
   return (
-    <section className={styles.section}>
-      <div className={styles.header}>
-        <div>
-          <h2 className={styles.title}>{title}</h2>
-          {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+    <section className={exploreStyles.section}>
+      <div className={exploreStyles.header}>
+        <h2 className="rk-heading">{title}</h2>
+        <div className={exploreStyles.headerSide}>
+          <button type="button" className={styles.arrow} onClick={() => scrollRow(-1)} aria-label={`Scroll ${title} back`}>
+            <ChevronLeft size={17} />
+          </button>
+          <button type="button" className={styles.arrow} onClick={() => scrollRow(1)} aria-label={`Scroll ${title} forward`}>
+            <ChevronRight size={17} />
+          </button>
+          {seeAllLink ? (
+            <Link to={seeAllLink} className={styles.seeAll}>See all</Link>
+          ) : null}
         </div>
-        {action}
       </div>
-      <div className={columns === "hero" ? styles.gridHero : styles.gridCompact}>
-        {animes.map((anime, index) => (
-          <ExploreAnimeTile key={anime.malId} anime={anime} rank={index + 1} large={columns === "hero"} />
-        ))}
-      </div>
+
+      {loading ? (
+        <div className={styles.row} aria-hidden="true">
+          {Array.from({ length: 8 }, (_, index) => (
+            <div key={index} className={styles.skeletonTile}>
+              <div className={`${exploreStyles.skeleton} aspect-[2/3] w-full`} />
+              <div className={`${exploreStyles.skeleton} mt-2 h-3.5 w-4/5`} />
+            </div>
+          ))}
+        </div>
+      ) : animes.length === 0 ? (
+        <p className={exploreStyles.empty}>Nothing to show here yet.</p>
+      ) : (
+        <div ref={rowRef} className={styles.row}>
+          {animes.map((anime) => (
+            <ExploreAnimeTile key={anime.malId} anime={anime} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

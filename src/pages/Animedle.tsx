@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Check, X, Flame } from 'lucide-react';
+import { ArrowRight, Check, X, Flame } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import rekkoLogo from '@/assets/rekko_logo_dark.png';
@@ -101,70 +101,117 @@ const styles = {
   // Single full-viewport background — bg image applied via BG_STYLE inline
   page:   'min-h-screen flex font-gabarito',
 
-  // Side panels — transparent (show page bg), border line only. Fuera en movil/tablet.
-  leftBg:  'hidden xl:block w-[350px] flex-shrink-0 border-r border-border/60',
-  rightBg: 'hidden xl:block w-[350px] flex-shrink-0 border-l border-border/60',
+  // Cloud art at the sides: only from lg up, and it only takes the space the
+  // game column leaves free, so it can never squeeze the content.
+  leftBg:  'hidden lg:block flex-1 min-w-0 border-r border-border/60',
+  rightBg: 'hidden lg:block flex-1 min-w-0 border-l border-border/60',
 
-  center: 'flex-1 flex flex-col items-center bg-surface relative overflow-y-auto min-w-0',
+  // overflow-x-clip (not auto/hidden) keeps the top bar sticky to the viewport.
+  center: 'relative flex w-full min-w-0 flex-col items-center overflow-x-clip bg-surface lg:w-[720px] lg:flex-none',
 
   // Top bar — dark gradient header like AdminPanel sidebar
-  topBar:      'w-full flex items-center justify-between px-4 py-3 sticky top-0 z-10 bg-gradient-to-r from-grad-end to-grad-start border-b border-grad-end sm:px-8',
-  logoBtn:     'flex-shrink-0 cursor-pointer transition-transform active:scale-95',
-  logoImg:     'h-[56px] object-contain',
-  topBarRight: 'flex items-center gap-2',
-  streakBadge: 'inline-flex items-center gap-1.5 bg-primary/20 border border-primary/40 text-white text-xs font-bold px-3 py-1.5 rounded-pill',
-  topBarBadge: 'inline-flex items-center gap-1.5 bg-white/15 border border-white/25 text-white text-xs font-semibold px-3 py-1.5 rounded-pill',
+  topBar:      'sticky top-0 z-20 flex w-full items-center justify-between gap-3 border-b border-grad-end bg-gradient-to-r from-grad-end to-grad-start px-4 py-2 sm:px-6',
+  logoBtn:     'flex h-11 flex-shrink-0 cursor-pointer items-center',
+  logoImg:     'h-9 object-contain sm:h-11',
+  topBarRight: 'flex min-w-0 items-center gap-2',
+  streakBadge: 'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[6px] border border-primary/50 bg-primary/20 px-2.5 text-[13px] font-medium text-white',
+  topBarBadge: 'inline-flex h-8 items-center whitespace-nowrap rounded-[6px] border border-white/25 bg-white/10 px-2.5 text-[13px] text-white',
+
+  // Everything below the top bar lives in one fluid column.
+  column: 'flex w-full max-w-[640px] flex-col gap-3 px-4 pb-12 pt-5 sm:px-6 sm:pt-7',
 
   // Title block
-  title:         'text-[40px] font-bold text-text-main mt-6 mb-0 leading-none sm:text-[56px]',
-  titleAccentBar:'block w-20 h-[3px] bg-primary rounded-full mx-auto mt-3 mb-1',
-  subtitle:      'text-sm text-text-muted mb-5',
+  titleBlock:    'flex flex-col items-center text-center',
+  title:         'text-[32px] font-semibold leading-none text-text-main sm:text-[44px]',
+  titleAccentBar:'mt-2.5 block h-[2px] w-12 bg-primary',
+  subtitle:      'mt-2.5 text-sm text-text-secondary',
 
-  // Challenge image area — prominent dark panel
-  imageArea:    'w-[92%] max-w-[590px] aspect-[590/332] h-auto rounded-btn mb-3 overflow-hidden relative border-2 border-grad-end/60 shadow-card',
+  // Challenge media — dark panel, taller on phones so the hint stays readable
+  imageArea:    'relative aspect-[4/3] w-full overflow-hidden rounded-card border-[1.5px] border-border sm:aspect-[590/332]',
   imageAreaBg:  'absolute inset-0 bg-gradient-to-b from-[#1a1a2e] to-[#16213e]',
 
   // Outcome banner
-  outcomeBannerOk:   'w-[92%] max-w-[590px] rounded-btn px-5 py-4 flex flex-col gap-1.5 mb-2 bg-primary/10 border border-primary/40',
-  outcomeBannerFail: 'w-[92%] max-w-[590px] rounded-btn px-5 py-4 flex flex-col gap-1.5 mb-2 bg-status-red/8 border border-status-red/40',
+  outcome:      'flex w-full items-start gap-3 rounded-card border-[1.5px] p-3 sm:p-4',
+  outcomeOk:    'border-primary/50 bg-primary/10',
+  outcomeFail:  'border-status-red/40 bg-status-red/5',
+  outcomeCover: 'rk-cover h-[84px] w-[60px] flex-none rounded-card',
+  outcomeBody:  'flex min-w-0 flex-1 flex-col items-start gap-1.5',
+  outcomeText:  'flex items-start gap-1.5 text-sm font-medium leading-snug text-text-main',
+  outcomeNote:  'text-[13px] text-text-muted',
+  nextBtn:      'rk-btn mt-1 h-10',
 
-  // Skip button — dark gradient CTA like admin
-  skipBtn: 'h-[47px] px-6 bg-gradient-to-b from-grad-start to-grad-end text-white rounded-btn text-sm font-semibold hover:opacity-90 transition-opacity',
-
-  // Lives bar — card container with label
-  livesCard:        'w-[92%] max-w-[590px] bg-app-bg rounded-btn border border-border px-4 py-3 flex items-center gap-3',
-  lifeBarLabel:     'text-xs font-semibold text-text-secondary whitespace-nowrap',
-  lifeDotsRow:      'flex items-center gap-2 flex-1',
-  lifeDotActive:    'flex-1 h-3 rounded-full bg-status-red shadow-sm transition-all duration-300',
-  lifeDotInactive:  'flex-1 h-3 rounded-full bg-border-light transition-all duration-300',
-  lifeBarCount:     'text-xs font-medium text-text-secondary whitespace-nowrap',
+  // Guess row + lives/skip row
+  playArea:     'flex w-full flex-col gap-2',
+  livesRow:     'flex w-full items-center gap-3',
+  livesCard:    'flex h-10 min-w-0 flex-1 items-center gap-3 rounded-card border-[1.5px] border-border bg-app-bg px-3',
+  lifeBarLabel: 'whitespace-nowrap text-[13px] font-medium text-text-secondary',
+  lifeDotsRow:  'flex flex-1 items-center gap-1.5',
+  lifeDotActive:   'h-2 flex-1 rounded-sm bg-status-red transition-colors duration-300',
+  lifeDotInactive: 'h-2 flex-1 rounded-sm bg-border-light transition-colors duration-300',
+  lifeBarCount: 'whitespace-nowrap text-[13px] tabular-nums text-text-secondary',
+  skipBtn:      'rk-btn h-10 flex-none px-4',
 
   // Guess history
-  guessList:      'w-[92%] max-w-[590px] flex flex-col gap-2 mt-3 pb-2',
-  guessListLabel: 'text-[11px] font-semibold text-text-muted uppercase tracking-[0.12em] px-1 mb-1',
-  guess:          'h-[52px] rounded-btn flex items-center gap-4 px-5 text-sm font-medium shadow-sm',
-  guessOk:        'bg-primary/12 border border-primary/35 text-text-main',
-  guessWrong:     'bg-surface border border-border text-text-muted',
-  guessIcon:      'w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0',
+  guessList:      'mt-2 flex w-full flex-col gap-2',
+  guess:          'flex min-h-[44px] items-center gap-3 rounded-card border-[1.5px] px-3 py-2 text-sm leading-snug',
+  guessOk:        'border-primary/50 bg-primary/10 font-medium text-text-main',
+  guessWrong:     'border-border bg-surface text-text-secondary',
+  guessText:      'min-w-0 break-words',
+  guessIcon:      'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full',
   guessIconOk:    'bg-primary',
-  guessIconWrong: 'bg-status-red/70',
+  guessIconWrong: 'bg-status-red/80',
+
+  skeleton: 'animate-pulse rounded-card bg-app-bg motion-reduce:animate-none',
 };
+
+// ---------------------------------------------------------------------------
+// Shared top bar (logo → home, streak, "Daily game")
+// ---------------------------------------------------------------------------
+
+function TopBar({ onHome, streak }: { onHome: () => void; streak?: number | null }) {
+  return (
+    <div className={styles.topBar}>
+      <button onClick={onHome} className={styles.logoBtn} aria-label="Home">
+        <img src={rekkoLogo} alt="Rekko" className={styles.logoImg} />
+      </button>
+      <div className={styles.topBarRight}>
+        {streak != null && (
+          <span className={styles.streakBadge} title="Your Animedle streak">
+            <Flame size={15} className="fill-primary text-primary" />
+            {streak} {streak === 1 ? 'day' : 'days'}
+          </span>
+        )}
+        <span className={styles.topBarBadge}>Daily game</span>
+      </div>
+    </div>
+  );
+}
+
+function TitleBlock({ subtitle }: { subtitle?: string }) {
+  return (
+    <div className={styles.titleBlock}>
+      <h1 className={styles.title}>Animedle</h1>
+      <span className={styles.titleAccentBar} />
+      {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
+    </div>
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Loading skeleton
 // ---------------------------------------------------------------------------
 
-function LoadingSkeleton() {
+function LoadingSkeleton({ onHome }: { onHome: () => void }) {
   return (
     <div className={styles.center}>
-      <div className={styles.topBar}>
-        <div className="h-[38px] w-32 bg-app-bg rounded animate-pulse" />
-        <div className="h-7 w-24 bg-app-bg rounded-pill animate-pulse" />
+      <TopBar onHome={onHome} />
+      <div className={styles.column} aria-busy="true" aria-label="Loading today's challenges">
+        <TitleBlock />
+        <div className={`${styles.skeleton} mx-auto mt-2 h-[72px] w-full max-w-[420px]`} />
+        <div className={`${styles.skeleton} aspect-[4/3] w-full sm:aspect-[590/332]`} />
+        <div className={`${styles.skeleton} h-12 w-full`} />
+        <div className={`${styles.skeleton} h-10 w-full`} />
       </div>
-      <div className="text-[52px] font-bold text-text-main mt-5 mb-0.5 opacity-20 leading-none">Animedle</div>
-      <div className="w-16 h-1 bg-app-bg rounded-full mx-auto mt-2 mb-4 animate-pulse" />
-      <div className="w-[92%] max-w-[590px] aspect-[590/332] h-auto bg-app-bg rounded-card mb-3 animate-pulse border border-border" />
-      <div className="w-[92%] max-w-[590px] h-[47px] bg-app-bg rounded-btn animate-pulse" />
     </div>
   );
 }
@@ -363,7 +410,7 @@ export default function Animedle() {
     return (
       <div className={styles.page} style={BG_STYLE}>
         <div className={styles.leftBg} />
-        <LoadingSkeleton />
+        <LoadingSkeleton onHome={() => navigate('/feed')} />
         <div className={styles.rightBg} />
       </div>
     );
@@ -374,15 +421,11 @@ export default function Animedle() {
       <div className={styles.page} style={BG_STYLE}>
         <div className={styles.leftBg} />
         <div className={styles.center}>
-          <div className={styles.topBar}>
-            <button onClick={() => navigate('/feed')} className={styles.logoBtn} aria-label="Home">
-              <img src={rekkoLogo} alt="Rekko" className={styles.logoImg} />
-            </button>
-            <span className={styles.topBarBadge}>Daily game</span>
+          <TopBar onHome={() => navigate('/feed')} />
+          <div className={styles.column}>
+            <TitleBlock />
+            <p role="alert" className="mt-6 text-center text-sm text-status-red">{error}</p>
           </div>
-          <h1 className={styles.title}>Animedle</h1>
-          <span className={styles.titleAccentBar} />
-          <p className="mt-8 text-status-red text-sm">{error}</p>
         </div>
         <div className={styles.rightBg} />
       </div>
@@ -404,6 +447,17 @@ export default function Animedle() {
     index: i,
   }));
 
+  // Next unsolved challenge, wrapping around (Bug 3 fix: wrap-around search)
+  let nextIdx = -1;
+  for (let i = 1; i <= challenges.length; i++) {
+    const idx = (activeChallenge + i) % challenges.length;
+    const s = states[idx];
+    if (s && !s.solved && !s.skipped) {
+      nextIdx = idx;
+      break;
+    }
+  }
+
   return (
     <div className={styles.page} style={BG_STYLE}>
       <Seo
@@ -419,7 +473,7 @@ export default function Animedle() {
         })}
       />
 
-      {/* Side panels — transparent, show page background */}
+      {/* Side panels — transparent, show page background (lg and up only) */}
       <div className={styles.leftBg} />
 
       <div className={styles.center}>
@@ -429,187 +483,161 @@ export default function Animedle() {
         )}
 
         {/* Top bar — logo left (→ home), streak + game badge right */}
-        <div className={styles.topBar}>
-          <button onClick={() => navigate('/feed')} className={styles.logoBtn} aria-label="Home">
-            <img src={rekkoLogo} alt="Rekko" className={styles.logoImg} />
-          </button>
-          <div className={styles.topBarRight}>
-            {user && streak != null && (
-              <span className={styles.streakBadge} title="Tu racha de Animedle">
-                <Flame size={14} className="fill-primary text-primary" />
-                {streak} {streak === 1 ? 'día' : 'días'}
-              </span>
-            )}
-            <span className={styles.topBarBadge}>Daily game</span>
-          </div>
-        </div>
+        <TopBar onHome={() => navigate('/feed')} streak={user ? streak : null} />
 
-        {/* Title with amber accent underline */}
-        <h1 className={styles.title}>Animedle</h1>
-        <span className={styles.titleAccentBar} />
-        <p className={styles.subtitle}>Guess today's anime — 4 challenges</p>
+        <div className={styles.column}>
+          <TitleBlock
+            subtitle={`Guess today's anime. ${challenges.length} ${challenges.length === 1 ? 'challenge' : 'challenges'}.`}
+          />
 
-        {/* Cloud challenge navigation */}
-        <ChallengeTabBar
-          tabs={tabs}
-          activeIndex={activeChallenge}
-          onSelect={setActiveChallenge}
-        />
+          {/* Cloud challenge navigation */}
+          <ChallengeTabBar
+            tabs={tabs}
+            activeIndex={activeChallenge}
+            onSelect={setActiveChallenge}
+          />
 
-        {/* Challenge content area — dark gradient background */}
-        <div className={styles.imageArea}>
-          <div className={styles.imageAreaBg} />
-          {isAnimeData(challenge.data, challenge.type) && (
-            <AnimeChallengeView
-              data={challenge.data as AnimeData}
-              wrongGuesses={wrongGuessCount}
-              currentPhotoIndex={state.currentPhotoIndex}
-              onPhotoIndexChange={(idx) =>
-                setStates((prev) =>
-                  prev.map((s, i) =>
-                    i === activeChallenge ? { ...s, currentPhotoIndex: idx } : s
+          {/* Challenge content area — dark gradient background */}
+          <div className={styles.imageArea}>
+            <div className={styles.imageAreaBg} />
+            {isAnimeData(challenge.data, challenge.type) && (
+              <AnimeChallengeView
+                data={challenge.data as AnimeData}
+                wrongGuesses={wrongGuessCount}
+                currentPhotoIndex={state.currentPhotoIndex}
+                onPhotoIndexChange={(idx) =>
+                  setStates((prev) =>
+                    prev.map((s, i) =>
+                      i === activeChallenge ? { ...s, currentPhotoIndex: idx } : s
+                    )
                   )
-                )
-              }
-            />
-          )}
-
-          {isCharacterData(challenge.data, challenge.type) && (
-            <CharacterChallengeView
-              data={challenge.data as CharacterData}
-              wrongGuesses={wrongGuessCount}
-            />
-          )}
-
-          {isOpeningData(challenge.data, challenge.type) && (
-            <OpeningChallengeView
-              data={challenge.data as OpeningData}
-            />
-          )}
-
-          {isEmojiData(challenge.data, challenge.type) && (
-            <EmojiChallengeView
-              data={challenge.data as EmojiData}
-            />
-          )}
-        </div>
-
-        {/* Outcome banner — design-system tokens */}
-        {challengeOver && (
-          <div className={state.solved ? styles.outcomeBannerOk : styles.outcomeBannerFail}>
-            {state.solved && (
-              <>
-                <p className="text-sm font-bold text-text-main flex items-center gap-2">
-                  <Check size={16} className="text-status-green" />
-                  Correct! It was{' '}
-                  <span className="text-primary">{challenge.anime.name}</span>
-                </p>
-                {challenge.type === 'anime' && (
-                  <p className="text-xs text-text-muted">
-                    Solved at photo {state.solvedAtPhotoIndex + 1} of 4
-                  </p>
-                )}
-              </>
-            )}
-            {(state.skipped || isAutoFailed) && (
-              <p className="text-sm font-bold text-text-main flex items-center gap-2">
-                <X size={16} className="text-status-red" />
-                {state.skipped ? 'You skipped this challenge.' : 'No lives left!'} It was{' '}
-                <span className="text-primary">{challenge.anime.name}</span>
-              </p>
-            )}
-
-            {/* Reveal anime image */}
-            {challenge.anime.imgMedium && (
-              <img
-                src={challenge.anime.imgMedium}
-                alt={challenge.anime.name}
-                className="w-16 h-20 object-cover rounded-card mt-1"
+                }
               />
             )}
 
-            {/* Navigate to next unsolved challenge (Bug 3 fix: wrap-around search) */}
-            {(() => {
-              let nextIdx = -1;
-              for (let i = 1; i <= challenges.length; i++) {
-                const idx = (activeChallenge + i) % challenges.length;
-                const s = states[idx];
-                if (s && !s.solved && !s.skipped) {
-                  nextIdx = idx;
-                  break;
-                }
-              }
-              if (nextIdx === -1) return null;
-              return (
-                <button
-                  onClick={() => setActiveChallenge(nextIdx)}
-                  className="mt-1 self-start text-xs font-medium text-primary hover:text-primary-dark transition-colors"
+            {isCharacterData(challenge.data, challenge.type) && (
+              <CharacterChallengeView
+                data={challenge.data as CharacterData}
+                wrongGuesses={wrongGuessCount}
+              />
+            )}
+
+            {isOpeningData(challenge.data, challenge.type) && (
+              <OpeningChallengeView
+                data={challenge.data as OpeningData}
+              />
+            )}
+
+            {isEmojiData(challenge.data, challenge.type) && (
+              <EmojiChallengeView
+                data={challenge.data as EmojiData}
+              />
+            )}
+          </div>
+
+          {/* Outcome banner */}
+          {challengeOver && (
+            <div className={`${styles.outcome} ${state.solved ? styles.outcomeOk : styles.outcomeFail}`}>
+              {/* Reveal anime image */}
+              {challenge.anime.imgMedium && (
+                <img
+                  src={challenge.anime.imgMedium}
+                  alt={challenge.anime.name}
+                  className={styles.outcomeCover}
+                />
+              )}
+              <div className={styles.outcomeBody}>
+                {state.solved && (
+                  <>
+                    <p className={styles.outcomeText}>
+                      <Check size={17} className="mt-px flex-none text-status-green" />
+                      <span>
+                        Correct. It was <span className="text-primary">{challenge.anime.name}</span>
+                      </span>
+                    </p>
+                    {challenge.type === 'anime' && (
+                      <p className={styles.outcomeNote}>
+                        Solved at photo {state.solvedAtPhotoIndex + 1} of 4
+                      </p>
+                    )}
+                  </>
+                )}
+                {(state.skipped || isAutoFailed) && (
+                  <p className={styles.outcomeText}>
+                    <X size={17} className="mt-px flex-none text-status-red" />
+                    <span>
+                      {state.skipped ? 'You skipped this challenge.' : 'No lives left.'} It was{' '}
+                      <span className="text-primary">{challenge.anime.name}</span>
+                    </span>
+                  </p>
+                )}
+
+                {nextIdx !== -1 && (
+                  <button onClick={() => setActiveChallenge(nextIdx)} className={styles.nextBtn}>
+                    Next challenge <ArrowRight size={16} />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Input, then lives + skip */}
+          {!challengeOver && (
+            <div className={styles.playArea}>
+              <AnimeGuessInput onGuess={handleGuess} disabled={challengeOver} />
+
+              <div className={styles.livesRow}>
+                <div
+                  className={styles.livesCard}
+                  role="img"
+                  aria-label={`${MAX_WRONG_GUESSES - wrongGuessCount} of ${MAX_WRONG_GUESSES} lives left`}
                 >
-                  Next challenge →
+                  <span className={styles.lifeBarLabel}>Lives</span>
+                  <div className={styles.lifeDotsRow}>
+                    {Array.from({ length: MAX_WRONG_GUESSES }).map((_, i) => (
+                      <div
+                        key={i}
+                        className={i < wrongGuessCount ? styles.lifeDotActive : styles.lifeDotInactive}
+                      />
+                    ))}
+                  </div>
+                  <span className={styles.lifeBarCount}>
+                    {MAX_WRONG_GUESSES - wrongGuessCount}/{MAX_WRONG_GUESSES}
+                  </span>
+                </div>
+                <button onClick={handleSkip} className={styles.skipBtn}>
+                  Skip
                 </button>
-              );
-            })()}
-          </div>
-        )}
-
-        {/* Input + skip */}
-        {!challengeOver && (
-          <div className="w-[92%] max-w-[590px] flex flex-col gap-2 mb-2">
-            <div className="flex items-center gap-2">
-              <div className="flex-1">
-                <AnimeGuessInput onGuess={handleGuess} disabled={challengeOver} />
               </div>
-              <button onClick={handleSkip} className={styles.skipBtn}>
-                Skip
-              </button>
             </div>
+          )}
 
-            {/* Lives bar */}
-            <div className={styles.livesCard}>
-              <span className={styles.lifeBarLabel}>Lives:</span>
-              <div className={styles.lifeDotsRow}>
-                {Array.from({ length: MAX_WRONG_GUESSES }).map((_, i) => (
-                  <div
-                    key={i}
-                    className={i < wrongGuessCount ? styles.lifeDotActive : styles.lifeDotInactive}
-                  />
-                ))}
-              </div>
-              <span className={styles.lifeBarCount}>
-                {MAX_WRONG_GUESSES - wrongGuessCount}/{MAX_WRONG_GUESSES}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Guess history */}
-        {state.guesses.length > 0 && (
-          <div className={styles.guessList}>
-            <p className={styles.guessListLabel}>Guesses</p>
-            {[...state.guesses].reverse().map((g, i) => (
-              <div
-                key={i}
-                className={`${styles.guess} ${g.correct ? styles.guessOk : styles.guessWrong}`}
-              >
-                <span
-                  className={`${styles.guessIcon} ${
-                    g.correct ? styles.guessIconOk : styles.guessIconWrong
-                  }`}
+          {/* Guess history */}
+          {state.guesses.length > 0 && (
+            <div className={styles.guessList}>
+              <h2 className="rk-heading-sm mb-1">Guesses</h2>
+              {[...state.guesses].reverse().map((g, i) => (
+                <div
+                  key={i}
+                  className={`${styles.guess} ${g.correct ? styles.guessOk : styles.guessWrong}`}
                 >
-                  {g.correct ? (
-                    <Check size={14} className="text-white" />
-                  ) : (
-                    <X size={14} className="text-white" />
-                  )}
-                </span>
-                {g.text}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Bottom spacer */}
-        <div className="h-10" />
+                  <span
+                    className={`${styles.guessIcon} ${
+                      g.correct ? styles.guessIconOk : styles.guessIconWrong
+                    }`}
+                  >
+                    {g.correct ? (
+                      <Check size={13} className="text-white" />
+                    ) : (
+                      <X size={13} className="text-white" />
+                    )}
+                  </span>
+                  <span className={styles.guessText}>{g.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className={styles.rightBg} />
