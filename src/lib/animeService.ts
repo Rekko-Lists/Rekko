@@ -124,6 +124,7 @@ function normalizePost(raw: RawAnimePost, index: number): AnimePost {
     likes: raw.likes ?? 0,
     comments: raw.comments ?? raw.commentsCount ?? raw.commentCount ?? 0,
     liked: raw.liked ?? raw.hasLiked ?? false,
+    spoiler: Boolean(raw.spoiler),
     relatedAnimes,
   };
 }

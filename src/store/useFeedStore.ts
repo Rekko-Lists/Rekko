@@ -16,6 +16,8 @@ export interface Post {
   relatedAnimes: RelatedAnime[];
   /** 'RECOMMENDATION' recommends its animes; 'POST' is a free post. */
   type:          'POST' | 'RECOMMENDATION';
+  /** Marked as spoiler: shown covered until the reader asks for it. */
+  spoiler?:      boolean;
   title:         string;
   body?:         string;
   /** Title or description, kept for SEO snippets and older callers. */

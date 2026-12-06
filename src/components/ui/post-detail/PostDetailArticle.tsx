@@ -1,4 +1,8 @@
 import { Heart, MessageCircle, MoreHorizontal, Share2, Trash2 } from "lucide-react";
+import { EyeOff } from "lucide-react";
+import SpoilerVeil from "@/components/ui/post/SpoilerVeil";
+import { isRevealed, rememberRevealed, setPostSpoiler } from "@/lib/spoilers";
+import { useAuthStore } from "@/store/useAuthStore";
 import RoleTag from "@/components/ui/common/RoleTag";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -31,7 +35,7 @@ const styles = {
   menuWrap: "relative -mr-2",
   menuBtn:
     "inline-flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-btn text-text-muted hover:bg-border-light/60 hover:text-text-main",
-  menuPanel: "absolute right-0 top-full z-20 w-32 rounded-card border border-border bg-surface p-1 shadow-card",
+  menuPanel: "absolute right-0 top-full z-20 w-48 rounded-card border border-border bg-surface p-1 shadow-card",
   menuItemDanger:
     "flex w-full items-center gap-1.5 rounded-[4px] px-3 py-2 text-left text-[13px] text-status-red hover:bg-border-light/60",
   postBody: "px-5 pb-4 pt-3",
@@ -71,6 +75,21 @@ export default function PostDetailArticle({
   }, [menuOpen]);
 
   const isRecommendation = post.type === "RECOMMENDATION";
+  const viewer = useAuthStore((s) => s.user);
+  const isAuthor = Boolean(viewer && post.user?.username === viewer.username);
+  const [spoiler, setSpoiler] = useState(Boolean(post.spoiler));
+  const [revealed, setRevealed] = useState(() => isRevealed(post.postId));
+  const covered = spoiler && !revealed && !isAuthor;
+
+  const toggleSpoiler = async () => {
+    const next = !spoiler;
+    setSpoiler(next);
+    try {
+      await setPostSpoiler(post.postId, next);
+    } catch {
+      setSpoiler(!next);
+    }
+  };
 
   return (
     <article className={styles.card}>
@@ -87,6 +106,11 @@ export default function PostDetailArticle({
           <span className={styles.time}>
             {isRecommendation ? "Recommendation · " : ""}
             {formatPostTime(post.createdAt)}
+            {spoiler && !covered && (
+              <span className="ml-1.5 inline-flex items-center gap-1">
+                · <EyeOff size={12} aria-hidden="true" /> Spoiler
+              </span>
+            )}
           </span>
         </div>
         {isOwner && (
@@ -101,6 +125,16 @@ export default function PostDetailArticle({
             </button>
             {menuOpen && (
               <div className={styles.menuPanel}>
+                <button
+                  type="button"
+                  className={`${styles.menuItemDanger} !text-text-main`}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void toggleSpoiler();
+                  }}
+                >
+                  <EyeOff size={13} /> {spoiler ? "Remove spoiler mark" : "Mark as spoiler"}
+                </button>
                 <button
                   type="button"
                   className={styles.menuItemDanger}
@@ -118,10 +152,22 @@ export default function PostDetailArticle({
       </header>
 
       <div className={styles.postBody}>
-        <h1 className={styles.title}>{post.title}</h1>
-        {post.description && <p className={styles.text}>{post.description}</p>}
+        {covered ? (
+          <SpoilerVeil
+            animes={relatedAnimes.map((anime) => anime.title)}
+            onReveal={() => {
+              rememberRevealed(post.postId);
+              setRevealed(true);
+            }}
+          />
+        ) : (
+          <>
+            <h1 className={styles.title}>{post.title}</h1>
+            {post.description && <p className={styles.text}>{post.description}</p>}
+          </>
+        )}
 
-        {post.photo && (
+        {!covered && post.photo && (
           <div className={styles.photoWrap}>
             <img src={post.photo} alt="" className={styles.photo} />
           </div>

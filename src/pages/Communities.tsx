@@ -43,6 +43,7 @@ function CommunityCard({ community }: { community: CommunitySummary }) {
         <p className={styles.itemMeta}>
           {community.members === 1 ? '1 member' : `${community.members} members`}
           {community.role && community.role !== 'MEMBER' ? ` · ${ROLE_LABEL[community.role]}` : ''}
+          {community.disabled && <span className="text-status-red"> · Disabled</span>}
         </p>
         {community.description && <p className={styles.itemText}>{community.description}</p>}
       </div>

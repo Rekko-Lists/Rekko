@@ -30,6 +30,7 @@ function toPost(p: AnimePost): Post {
     time:          p.time,
     text:          p.text,
     type:          'POST',
+    spoiler:       p.spoiler,
     title:         p.text.split('\n')[0],
     body:          p.text.split('\n').slice(1).join('\n').trim() || undefined,
     userImage:     p.userImage,

@@ -388,9 +388,12 @@ export default function PostDetail() {
   if (!post) return <p className={styles.state}>Post not found.</p>;
 
   const relatedAnimes = normalizeRelated(post);
-  const postTitle = post.title || `Post by ${post.user?.username ?? "Rekko user"}`;
+  // A spoiler post must not leak through the tab title or link previews.
+  const safe = !post.spoiler;
+  const postTitle =
+    (safe && post.title) || `${post.spoiler ? "Spoiler post" : "Post"} by ${post.user?.username ?? "Rekko user"}`;
   const postDescription =
-    post.description?.slice(0, 155) ||
+    (safe && post.description?.slice(0, 155)) ||
     `Read this anime recommendation and discussion on Rekko.`;
 
   // El equipo de moderacion puede retirar posts ajenos.
@@ -407,21 +410,21 @@ export default function PostDetail() {
         title={postTitle}
         description={postDescription}
         canonicalPath={`/post/${post.postId}`}
-        image={post.photo || post.animes[0]?.imgMedium || "/rekko_logo.png"}
+        image={(safe && post.photo) || post.animes[0]?.imgMedium || "/rekko_logo.png"}
         jsonLd={[
           pageJsonLd({
             type: "DiscussionForumPosting",
             path: `/post/${post.postId}`,
             name: postTitle,
             description: postDescription,
-            image: post.photo || post.animes[0]?.imgMedium,
+            image: (safe && post.photo) || post.animes[0]?.imgMedium,
           }),
           {
             "@context": "https://schema.org",
             "@type": "SocialMediaPosting",
             headline: postTitle,
-            text: post.description,
-            image: post.photo ? absoluteUrl(post.photo) : undefined,
+            text: safe ? post.description : undefined,
+            image: safe && post.photo ? absoluteUrl(post.photo) : undefined,
             url: absoluteUrl(`/post/${post.postId}`),
             author: {
               "@type": "Person",

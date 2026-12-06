@@ -4,6 +4,7 @@ import Navbar from './Navbar';
 import BottomNav from './BottomNav';
 import ChristmasDecor from '@/components/seasonal/ChristmasDecor';
 import RekkapNotice from '@/components/rekkap/RekkapNotice';
+import WarningNotice from '@/components/ui/moderation/WarningNotice';
 import WhatsNewModal from '@/components/whatsnew/WhatsNewModal';
 import CreatePostModal from '@/components/ui/post/CreatePostModal';
 import { usePostComposer } from '@/store/usePostComposer';
@@ -47,6 +48,7 @@ export default function MainLayout() {
       <ChristmasDecor />
       <RekkapNotice />
       <WhatsNewModal />
+      <WarningNotice />
       <CreatePostModal isOpen={composer.isOpen} onClose={composer.close} initialType={composer.type} community={composer.community} />
     </div>
   );

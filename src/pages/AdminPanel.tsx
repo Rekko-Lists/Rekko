@@ -1,14 +1,16 @@
 import { useState, type ReactNode } from 'react';
-import { Calendar, Database, Flag, Users } from 'lucide-react';
+import { Calendar, Database, Flag, Gavel, Users, UsersRound } from 'lucide-react';
 import RoleTag from '@/components/ui/common/RoleTag';
 import SeedPanel from '@/components/admin/SeedPanel';
 import ChallengesPanel from '@/components/admin/ChallengesPanel';
 import ReportsPanel from '@/components/admin/ReportsPanel';
+import CommunitiesPanel from '@/components/admin/CommunitiesPanel';
+import SanctionsPanel from '@/components/admin/SanctionsPanel';
 import StaffPanel from '@/components/admin/StaffPanel';
 import { canEditChallenges, canModerate } from '@/lib/roles';
 import { useAuthStore } from '@/store/useAuthStore';
 
-type Tab = 'reports' | 'challenges' | 'staff' | 'seed';
+type Tab = 'reports' | 'sanctions' | 'communities' | 'challenges' | 'staff' | 'seed';
 
 const styles = {
   root:        'bg-app-bg font-gabarito',
@@ -30,12 +32,16 @@ export default function AdminPanel() {
   // Cada rol ve solo lo que puede usar; el backend lo vuelve a comprobar.
   const tabs: { id: Tab; label: string; icon: ReactNode }[] = [
     ...(canModerate(role) ? [{ id: 'reports' as Tab, label: 'Reports', icon: <Flag size={16} /> }] : []),
+    ...(canModerate(role) ? [{ id: 'sanctions' as Tab, label: 'Warnings and bans', icon: <Gavel size={16} /> }] : []),
+    ...(canModerate(role) ? [{ id: 'communities' as Tab, label: 'Communities', icon: <UsersRound size={16} /> }] : []),
     ...(canEditChallenges(role) ? [{ id: 'challenges' as Tab, label: 'Daily challenges', icon: <Calendar size={16} /> }] : []),
     ...(isAdmin ? [{ id: 'staff' as Tab, label: 'Team and roles', icon: <Users size={16} /> }] : []),
     ...(isAdmin ? [{ id: 'seed' as Tab, label: 'Anime seed', icon: <Database size={16} /> }] : []),
   ];
 
   const [activeTab, setActiveTab] = useState<Tab>(tabs[0]?.id ?? 'reports');
+  // A report can hand its author (and the post) over to the sanctions tab.
+  const [target, setTarget] = useState<{ username: string; postId?: number; reason?: string } | null>(null);
 
   return (
     <div className={styles.root}>
@@ -62,7 +68,18 @@ export default function AdminPanel() {
         </aside>
 
         <main className={styles.main}>
-          {activeTab === 'reports' && canModerate(role) && <ReportsPanel />}
+          {activeTab === 'reports' && canModerate(role) && (
+            <ReportsPanel
+              onSanction={(next) => {
+                setTarget(next);
+                setActiveTab('sanctions');
+              }}
+            />
+          )}
+          {activeTab === 'sanctions' && canModerate(role) && (
+            <SanctionsPanel key={target ? `${target.username}-${target.postId ?? ''}` : 'none'} isAdmin={isAdmin} target={target} />
+          )}
+          {activeTab === 'communities' && canModerate(role) && <CommunitiesPanel isAdmin={isAdmin} />}
           {activeTab === 'challenges' && canEditChallenges(role) && <ChallengesPanel canDelete={isAdmin} />}
           {activeTab === 'staff' && isAdmin && <StaffPanel />}
           {activeTab === 'seed' && isAdmin && <SeedPanel />}

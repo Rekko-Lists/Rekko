@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, Heart, MessageCircle } from "lucide-react";
+import SpoilerVeil from "@/components/ui/post/SpoilerVeil";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Avatar from "@/components/ui/common/Avatar";
@@ -199,7 +200,7 @@ function PostMini({
         <span className={styles.postTime}>{post.time}</span>
       </header>
       <div className={styles.postDivider} />
-      <p className={styles.postBody}>{post.text}</p>
+      {post.spoiler ? <SpoilerVeil compact onReveal={() => undefined} /> : <p className={styles.postBody}>{post.text}</p>}
       {previewAnimes.length > 0 && (
         <div className={styles.related} onClick={(e) => e.stopPropagation()}>
           <span className={styles.relatedLabel}>Related to:</span>

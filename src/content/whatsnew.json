@@ -19,6 +19,10 @@
         "link": "/settings?section=connections"
       },
       {
+        "title": "Spoiler covers",
+        "description": "Tick “Contains spoilers” when you post and it stays covered until each reader chooses to see it."
+      },
+      {
         "title": "Season rekkaps",
         "description": "A recap of what you watched each season, and a Rekko Recap of your whole year.",
         "link": "/rekkap"

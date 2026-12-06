@@ -10,6 +10,7 @@ interface CreatePostParams {
   description?: string;
   animeIds?: number[];
   photo?: File | null;
+  spoiler?: boolean;
   /** Publica dentro de esta comunidad en vez de en el feed. */
   communitySlug?: string;
 }
@@ -23,6 +24,7 @@ export async function createPost(params: CreatePostParams): Promise<void> {
   }
   if (params.photo) formData.append("postImage", params.photo);
   if (params.type) formData.append("type", params.type);
+  if (params.spoiler) formData.append("spoiler", "true");
 
   const url = params.communitySlug ? `/community/${encodeURIComponent(params.communitySlug)}/posts` : "/post";
   await api.post(url, formData, {
@@ -43,6 +45,7 @@ export interface PostDetailData {
   description: string | null;
   photo: string | null;
   type?: PostType;
+  spoiler?: boolean;
   likes: number;
   createdAt?: string | Date;
   commentCount?: number;
@@ -160,6 +163,7 @@ export function toFeedPost(post: PostDetailData): Post {
       cover: anime.imgMedium || anime.imgLarge || "",
     })),
     type: post.type === "RECOMMENDATION" ? "RECOMMENDATION" : "POST",
+    spoiler: Boolean(post.spoiler),
     title: post.title,
     body: post.description || undefined,
     text: post.description || post.title,

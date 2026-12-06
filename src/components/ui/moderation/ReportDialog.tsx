@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { REPORT_REASONS, reportPost, type ReportReason } from '@/lib/moderationService';
+import { REPORT_REASONS, reportCommunity, reportPost, type ReportReason } from '@/lib/moderationService';
 import { extractApiError } from '@/lib/apiErrors';
 
 interface Props {
-  postId: number;
+  /** Se reporta un post o, con `communitySlug`, una comunidad entera. */
+  postId?: number;
+  communitySlug?: string;
   onClose: () => void;
 }
 
@@ -25,7 +27,8 @@ const styles = {
   footer: 'flex justify-end gap-2',
 };
 
-export default function ReportDialog({ postId, onClose }: Props) {
+export default function ReportDialog({ postId, communitySlug, onClose }: Props) {
+  const what = communitySlug ? 'community' : 'post';
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
@@ -43,7 +46,8 @@ export default function ReportDialog({ postId, onClose }: Props) {
     setSending(true);
     setError('');
     try {
-      await reportPost(postId, reason, note);
+      if (communitySlug) await reportCommunity(communitySlug, reason, note);
+      else if (postId != null) await reportPost(postId, reason, note);
       setSent(true);
     } catch (err) {
       setError(extractApiError(err, 'Could not send the report. Try again.'));
@@ -58,11 +62,11 @@ export default function ReportDialog({ postId, onClose }: Props) {
         className={styles.panel}
         role="dialog"
         aria-modal="true"
-        aria-label="Report post"
+        aria-label={`Report ${what}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className={styles.top}>
-          <h2 className={styles.title}>{sent ? 'Report sent' : 'Report this post'}</h2>
+          <h2 className={styles.title}>{sent ? 'Report sent' : `Report this ${what}`}</h2>
           <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
             <X size={17} />
           </button>
@@ -71,7 +75,7 @@ export default function ReportDialog({ postId, onClose }: Props) {
         {sent ? (
           <>
             <p className={styles.done}>
-              Thanks. The moderators will take a look. You will not see a reply here, but the post is in their queue.
+              Thanks. The moderators will take a look. You will not see a reply here, but the {what} is in their queue.
             </p>
             <div className={styles.footer}>
               <button type="button" className="rk-btn rk-btn-primary" onClick={onClose}>Done</button>
@@ -79,7 +83,7 @@ export default function ReportDialog({ postId, onClose }: Props) {
           </>
         ) : (
           <>
-            <p className={styles.hint}>What is wrong with it? The author will not know who reported.</p>
+            <p className={styles.hint}>What is wrong with it? {communitySlug ? 'Its owner' : 'The author'} will not know who reported.</p>
             <div className={styles.list} role="radiogroup" aria-label="Reason">
               {REPORT_REASONS.map((item) => (
                 <label key={item.value} className={styles.option}>

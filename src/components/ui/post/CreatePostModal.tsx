@@ -53,6 +53,7 @@ export default function CreatePostModal({ isOpen, onClose, initialType = 'POST',
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [spoiler, setSpoiler] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [imageError, setImageError] = useState('');
@@ -260,6 +261,7 @@ export default function CreatePostModal({ isOpen, onClose, initialType = 'POST',
         animeIds: selectedAnimes.map((a) => a.malId),
         photo,
         type,
+        spoiler,
         communitySlug: community?.slug,
       });
       markPublished();
@@ -435,6 +437,21 @@ export default function CreatePostModal({ isOpen, onClose, initialType = 'POST',
               className={`${field} resize-y`}
             />
           </div>
+
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-btn border border-border-light px-3 py-2.5">
+            <input
+              type="checkbox"
+              checked={spoiler}
+              onChange={(e) => setSpoiler(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#FF9E00]"
+            />
+            <span className="text-sm leading-snug text-text-main">
+              Contains spoilers
+              <span className="block text-xs text-text-muted">
+                The post stays covered until the reader chooses to see it. Unmarked spoilers get a warning.
+              </span>
+            </span>
+          </label>
 
           {/* Image upload */}
           <div className="flex flex-col gap-1.5">

@@ -27,7 +27,7 @@ export default function ExplorePostCarousel({ title, posts }: Props) {
         {posts.map((post) => (
           <Link key={post.postId} to={`/post/${post.postId}`} className={styles.card}>
             <div className={styles.media}>
-              {post.photo ? <img src={post.photo} alt="" className={styles.img} /> : null}
+              {post.photo && !post.spoiler ? <img src={post.photo} alt="" className={styles.img} /> : null}
             </div>
             <div className={styles.body}>
               <h3 className={styles.postTitle}>{post.title}</h3>

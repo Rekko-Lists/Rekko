@@ -11,6 +11,8 @@ export interface CommunitySummary {
   banner: string | null;
   accentColor: string | null;
   members: number;
+  /** Inhabilitada por el equipo de Rekko. */
+  disabled?: boolean;
   role?: MemberRole;
 }
 
@@ -50,6 +52,8 @@ export interface Community extends CommunitySummary {
   };
   /** Fondo de pagina de la comunidad. */
   background: string | null;
+  disabledAt: string | null;
+  disabledReason: string | null;
   posts: number;
   owner: string;
   createdAt: string;

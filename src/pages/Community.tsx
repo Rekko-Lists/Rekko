@@ -4,11 +4,14 @@ import Seo from '@/components/seo/Seo';
 import Spinner from '@/components/ui/common/Spinner';
 import PostCard from '@/components/ui/feed/PostCard';
 import CommunityIcon from '@/components/community/CommunityIcon';
+import ReportDialog from '@/components/ui/moderation/ReportDialog';
 import { LinkStack, PinnedLinks } from '@/components/community/CommunityLinks';
 import CommunitySettings from '@/components/community/CommunitySettings';
 import MembersPanel from '@/components/community/MembersPanel';
 import TagChip from '@/components/community/TagChip';
 import { extractApiError } from '@/lib/apiErrors';
+import { disableCommunity } from '@/lib/moderationService';
+import { canModerate } from '@/lib/roles';
 import {
   getCommunity,
   getCommunityPosts,
@@ -41,6 +44,7 @@ const styles = {
   strip: 'mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[13px] text-text-secondary',
   stripName: 'font-medium text-text-main',
   empty: 'rk-card p-6 text-[14px] text-text-secondary',
+  disabled: 'mb-4 rounded-card border-[1.5px] border-status-red/50 bg-status-red/[0.06] p-4 text-[14px] leading-snug text-text-secondary',
   about: 'rk-card p-4',
   aboutText: 'whitespace-pre-line text-[14px] leading-relaxed text-text-main',
 };
@@ -60,6 +64,7 @@ export default function Community() {
   // ?tab=settings: a donde vuelve Discord tras anadir el bot.
   const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'settings' ? 'settings' : 'posts');
   const [note, setNote] = useState('');
+  const [reporting, setReporting] = useState(false);
   const [posts, setPosts] = useState<CommunityFeedPost[]>([]);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
@@ -116,6 +121,21 @@ export default function Community() {
 
   const role = community.membership?.role;
   const manages = role === 'OWNER' || role === 'MOD';
+  const isStaff = canModerate(me?.role);
+  // Inhabilitada: el dueno solo ve el aviso; el equipo de Rekko, tambien los posts.
+  const locked = Boolean(community.disabledAt) && !isStaff;
+
+  async function disable() {
+    const reason = window.prompt('Why is this community being disabled? Its owner will see this.');
+    if (!reason || reason.trim().length < 3) return;
+    try {
+      await disableCommunity(slug, reason.trim());
+      await load();
+    } catch (err) {
+      setNote(extractApiError(err, 'Could not disable the community.'));
+    }
+  }
+
   const full = community.members >= community.limits.maxMembers;
   const tagById = new Map(community.tags.map((tag) => [tag.tagId, tag]));
   // Settings solo existe para el equipo.
@@ -187,7 +207,7 @@ export default function Community() {
             <PinnedLinks links={community.links} />
           </div>
           <div className={styles.actions}>
-            {role && (
+            {role && !community.disabledAt && (
               <button
                 type="button"
                 className="rk-btn rk-btn-primary"
@@ -196,13 +216,23 @@ export default function Community() {
                 New post
               </button>
             )}
-            {!role && me && (
+            {!role && me && !community.disabledAt && (
               <button type="button" className="rk-btn rk-btn-primary" disabled={full} onClick={() => membership('join')}>
                 {full ? 'Community full' : 'Join'}
               </button>
             )}
             {!me && <Link to="/login" className="rk-btn rk-btn-primary">Log in to join</Link>}
-            {role && role !== 'OWNER' && (
+            {me && role !== 'OWNER' && !community.disabledAt && (
+              <button type="button" className="rk-btn rk-btn-ghost" onClick={() => setReporting(true)}>
+                Report
+              </button>
+            )}
+            {isStaff && !community.disabledAt && (
+              <button type="button" className="rk-btn rk-btn-ghost !text-status-red" onClick={disable}>
+                Disable
+              </button>
+            )}
+            {role && role !== 'OWNER' && !community.disabledAt && (
               <button
                 type="button"
                 className="rk-btn rk-btn-ghost"
@@ -217,8 +247,22 @@ export default function Community() {
         </div>
       </header>
 
+      {reporting && <ReportDialog communitySlug={community.slug} onClose={() => setReporting(false)} />}
+
+      {community.disabledAt && (
+        <div className={styles.disabled} role="status">
+          <p className="font-medium text-text-main">This community is disabled</p>
+          <p className="mt-1">
+            The Rekko team has disabled it{community.disabledReason ? `: ${community.disabledReason}` : '.'} Nobody can
+            see it or post in it until an admin reviews the case.
+          </p>
+        </div>
+      )}
+
       {note && <p className={styles.note} role="status">{note}</p>}
 
+      {!locked && (
+      <>
       <div className={styles.tabs} role="tablist" aria-label="Community sections">
         {tabs.map((item) => (
           <button
@@ -305,6 +349,8 @@ export default function Community() {
       )}
 
       {shown === 'settings' && <CommunitySettings community={community} onChanged={load} />}
+      </>
+      )}
     </div>
     </div>
   );

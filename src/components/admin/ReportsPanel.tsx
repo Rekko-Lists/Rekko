@@ -4,6 +4,7 @@ import { ExternalLink } from 'lucide-react';
 import Spinner from '@/components/ui/common/Spinner';
 import { extractApiError } from '@/lib/apiErrors';
 import { deletePost } from '@/lib/postService';
+import { setPostSpoiler } from '@/lib/spoilers';
 import {
   dismissReports,
   getReportedPosts,
@@ -40,7 +41,11 @@ function count(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
-export default function ReportsPanel() {
+interface Props {
+  onSanction?: (target: { username: string; postId?: number; reason?: string }) => void;
+}
+
+export default function ReportsPanel({ onSanction }: Props) {
   const [posts, setPosts] = useState<ReportedPost[]>([]);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
@@ -70,13 +75,22 @@ export default function ReportsPanel() {
     void load(1);
   }, [load]);
 
-  async function resolve(postId: number, action: 'dismiss' | 'remove') {
+  async function resolve(postId: number, action: 'dismiss' | 'remove' | 'spoiler') {
     setBusyId(postId);
     setError('');
     try {
       // Borrar el post arrastra sus reportes (cascade en la base de datos).
       if (action === 'remove') await deletePost(postId);
-      else await dismissReports(postId);
+      else if (action === 'spoiler') {
+        // Marcarlo resuelve los reportes por spoilers; si habia otros
+        // motivos el post sigue en la cola.
+        await setPostSpoiler(postId, true);
+        const reported = posts.find((p) => p.postId === postId);
+        if (reported && reported.reasons.some((reason) => reason !== 'spoilers')) {
+          await load(page);
+          return;
+        }
+      } else await dismissReports(postId);
       setConfirmId(null);
       const left = posts.filter((p) => p.postId !== postId);
       if (left.length === 0 && total > 1) await load(Math.max(1, page - (page === pages ? 1 : 0)));
@@ -128,6 +142,7 @@ export default function ReportsPanel() {
                     ) : 'Deleted user'}
                     {' · '}
                     {post.type === 'RECOMMENDATION' ? 'Recommendation' : 'Post'}
+                    {post.spoiler ? ' · marked as spoiler' : ''}
                     {' · '}
                     {count(post.reports, 'report')}
                     {' · last '}
@@ -165,6 +180,27 @@ export default function ReportsPanel() {
                     </>
                   ) : (
                     <>
+                      {post.reasons.includes('spoilers') && !post.spoiler && (
+                        <button
+                          type="button"
+                          className={styles.dismiss}
+                          disabled={busyId === post.postId}
+                          onClick={() => resolve(post.postId, 'spoiler')}
+                        >
+                          Mark spoiler
+                        </button>
+                      )}
+                      {post.author && onSanction && (
+                        <button
+                          type="button"
+                          className={styles.dismiss}
+                          onClick={() =>
+                            onSanction({ username: post.author!, postId: post.postId, reason: post.reasons[0] })
+                          }
+                        >
+                          Warn author
+                        </button>
+                      )}
                       <button
                         type="button"
                         className={styles.dismiss}

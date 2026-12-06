@@ -1,4 +1,4 @@
-import { Heart, MessageCircle, MoreHorizontal, Share2, X } from "lucide-react";
+import { EyeOff, Heart, MessageCircle, MoreHorizontal, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { Post } from "@/store/useFeedStore";
@@ -7,6 +7,8 @@ import { useAuthStore } from "@/store/useAuthStore";
 import RoleTag from "@/components/ui/common/RoleTag";
 import ReportDialog from "@/components/ui/moderation/ReportDialog";
 import { canModerate } from "@/lib/roles";
+import SpoilerVeil from "@/components/ui/post/SpoilerVeil";
+import { isRevealed, rememberRevealed, setPostSpoiler } from "@/lib/spoilers";
 
 interface Props {
   post: Post;
@@ -31,10 +33,12 @@ const styles = {
   menuWrap: "relative -mr-2",
   menuBtn:
     "inline-flex h-9 w-9 items-center justify-center rounded-btn text-text-muted hover:bg-border-light/60 hover:text-text-main",
-  menuPanel: "absolute right-0 top-full z-20 w-32 rounded-card border border-border bg-surface p-1 shadow-card",
+  menuPanel: "absolute right-0 top-full z-20 w-44 rounded-card border border-border bg-surface p-1 shadow-card",
   menuItem: "w-full rounded-[4px] px-3 py-2 text-left text-[13px] text-text-main hover:bg-border-light/60",
   menuItemDanger: "w-full rounded-[4px] px-3 py-2 text-left text-[13px] text-status-red hover:bg-border-light/60",
 
+  spoilerTag: "inline-flex items-center gap-1 text-[12px] text-text-muted",
+  veil: "px-4 pb-1 pt-3",
   body: "px-4 pb-1 pt-2.5",
   title: "text-[16px] font-medium leading-snug text-text-main hover:text-primary",
   text: "mt-1 whitespace-pre-line break-words text-[14px] leading-relaxed text-text-secondary",
@@ -108,6 +112,21 @@ export default function PostCard({ post, onLike, onDelete, fallbackRelatedAnimes
   const isOwner = Boolean(currentUser && post.user === currentUser.username);
   const canDelete = isOwner || canModerate(currentUser?.role);
   const [reportOpen, setReportOpen] = useState(false);
+  const canMark = isOwner || canModerate(currentUser?.role);
+  const [spoiler, setSpoiler] = useState(Boolean(post.spoiler));
+  const [revealed, setRevealed] = useState(() => isRevealed(post.id));
+  // The author always sees their own post; everyone else asks first.
+  const covered = spoiler && !revealed && !isOwner;
+
+  const toggleSpoiler = async () => {
+    const next = !spoiler;
+    setSpoiler(next);
+    try {
+      await setPostSpoiler(post.id, next);
+    } catch {
+      setSpoiler(!next);
+    }
+  };
   const animes: RelatedAnime[] = post.relatedAnimes.length > 0 ? post.relatedAnimes : fallbackRelatedAnimes;
   const isRecommendation = post.type === "RECOMMENDATION" && animes.length > 0;
   const postHref = `/post/${post.id}`;
@@ -157,6 +176,12 @@ export default function PostCard({ post, onLike, onDelete, fallbackRelatedAnimes
         {isRecommendation && <span>recommends</span>}
         <span aria-hidden="true">·</span>
         <span>{post.time}</span>
+        {spoiler && !covered && (
+          <span className={styles.spoilerTag}>
+            <span aria-hidden="true">·</span>
+            <EyeOff size={12} aria-hidden="true" /> Spoiler
+          </span>
+        )}
       </div>
       <div className={styles.menuWrap} ref={menuRef}>
         <button
@@ -170,6 +195,18 @@ export default function PostCard({ post, onLike, onDelete, fallbackRelatedAnimes
         </button>
         {menuOpen && (
           <div className={styles.menuPanel}>
+            {canMark && (
+              <button
+                type="button"
+                className={styles.menuItem}
+                onClick={() => {
+                  setMenuOpen(false);
+                  void toggleSpoiler();
+                }}
+              >
+                {spoiler ? 'Remove spoiler mark' : 'Mark as spoiler'}
+              </button>
+            )}
             {canDelete && (
               <button
                 type="button"
@@ -299,6 +336,26 @@ export default function PostCard({ post, onLike, onDelete, fallbackRelatedAnimes
       </div>
     </div>
   );
+
+  if (covered) {
+    return (
+      <article className={styles.card}>
+        {isRecommendation && <span className={styles.recRule} aria-hidden="true" />}
+        {header}
+        <div className={styles.veil}>
+          <SpoilerVeil
+            animes={animes.map((anime) => anime.title)}
+            onReveal={() => {
+              rememberRevealed(post.id);
+              setRevealed(true);
+            }}
+          />
+        </div>
+        {actions}
+        {reportDialog}
+      </article>
+    );
+  }
 
   if (isRecommendation) {
     const lead = animes[0];

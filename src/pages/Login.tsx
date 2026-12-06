@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { SUSPENDED_NOTICE_KEY } from '@/lib/api';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import Button from '@/components/ui/common/Button';
 import { authService } from '@/lib/authService';
@@ -31,7 +32,14 @@ export default function Login() {
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
-  const [error, setError]       = useState('');
+  // Signed out by a suspension or ban: say why instead of a bare form.
+  const [error, setError]       = useState(() => {
+    try {
+      return sessionStorage.getItem(SUSPENDED_NOTICE_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
   const [loading, setLoading]   = useState(false);
 
   const navigate = useNavigate();
@@ -41,6 +49,14 @@ export default function Login() {
   const { login } = useAuthStore();
 
   // Handle returning from Google redirect flow
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(SUSPENDED_NOTICE_KEY);
+    } catch {
+      // Nothing to clear.
+    }
+  }, []);
+
   useEffect(() => {
     async function checkRedirect() {
       try {

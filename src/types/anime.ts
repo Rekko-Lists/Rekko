@@ -92,6 +92,7 @@ export interface AnimePost {
   likes: number;
   comments: number;
   liked?: boolean;
+  spoiler?: boolean;
   relatedAnimes: { id: string; title: string; cover?: string }[];
 }
 

@@ -71,7 +71,11 @@ export default function ExploreRecommendationCard({ item }: Props) {
       <Link to={`/post/${post.postId}`} className={styles.title}>
         {post.title}
       </Link>
-      {postText ? <p className={styles.text}>{postText}</p> : null}
+      {post.spoiler ? (
+        <p className={styles.text}>Marked as spoiler. Open the post to read it.</p>
+      ) : postText ? (
+        <p className={styles.text}>{postText}</p>
+      ) : null}
 
       <div className={styles.footer}>
         <Link to={profileLink} className={styles.user}>

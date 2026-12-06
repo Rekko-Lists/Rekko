@@ -80,7 +80,7 @@ const RULE_GROUPS = [
             },
             {
                 title: "Mark your spoilers",
-                body: "Always use spoiler tags when discussing major plot points.",
+                body: "Tick “Contains spoilers” when your post discusses major plot points. It stays covered until the reader chooses to see it.",
                 consequence: "warning",
             },
             {
