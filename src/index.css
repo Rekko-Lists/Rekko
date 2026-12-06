@@ -10,7 +10,8 @@
   --text-main: 32 32 32;
   --text-secondary: 104 104 104;
   --text-muted: 155 155 155;
-  color-scheme: light;
+  /* "only": the browser must not auto-darken the page on its own. */
+  color-scheme: only light;
 }
 
 :root.dark {
@@ -21,7 +22,7 @@
   --text-main: 236 238 242;
   --text-secondary: 190 198 209;
   --text-muted: 166 175 188;
-  color-scheme: dark;
+  color-scheme: only dark;
 }
 
 /* Legacy opaque white cards predate the semantic surface token. */

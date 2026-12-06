@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { storeRefreshToken, clearStoredRefreshToken } from '@/lib/tokenStorage';
 import { decodeAccessToken } from '@/lib/jwt';
-import { applyTheme } from '@/lib/theme';
+import { applyAccountTheme } from '@/lib/theme';
 
 export interface AuthUser {
   userId: number;
@@ -32,7 +32,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
   user: null,
   accessToken: null,
   setUser: (user) => {
-    if (typeof user.darkMode === 'boolean') applyTheme(user.darkMode);
+    if (typeof user.darkMode === 'boolean') applyAccountTheme(user.darkMode);
     set({ user });
   },
   setAccessToken: (accessToken) =>
@@ -53,7 +53,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
   login: (user, accessToken, refreshToken, rememberMe) => {
     storeRefreshToken(refreshToken, rememberMe);
     const claims = decodeAccessToken(accessToken);
-    if (typeof user.darkMode === 'boolean') applyTheme(user.darkMode);
+    if (typeof user.darkMode === 'boolean') applyAccountTheme(user.darkMode);
     set({ accessToken, user: { ...user, ...claims } });
   },
   logout: () => {

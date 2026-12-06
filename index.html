@@ -4,7 +4,12 @@
   <meta charset="UTF-8" />
   <script>
     try {
-      if (localStorage.getItem('rekko-theme') === 'dark') {
+      // Dark if it was set here, or if the device is in dark mode and no theme
+      // has been chosen on it yet.
+      var stored = localStorage.getItem('rekko-theme');
+      var chosen = localStorage.getItem('rekko-theme-choice') === '1';
+      var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (stored === 'dark' || (!chosen && systemDark)) {
         document.documentElement.classList.add('dark');
         document.documentElement.dataset.theme = 'rekkoDark';
       }
