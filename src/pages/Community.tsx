@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Seo from '@/components/seo/Seo';
 import Spinner from '@/components/ui/common/Spinner';
 import PostCard from '@/components/ui/feed/PostCard';
@@ -52,7 +52,9 @@ export default function Community() {
 
   const [community, setCommunity] = useState<CommunityData | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<Tab>('posts');
+  const [searchParams] = useSearchParams();
+  // ?tab=settings: a donde vuelve Discord tras anadir el bot.
+  const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'settings' ? 'settings' : 'posts');
   const [note, setNote] = useState('');
   const [posts, setPosts] = useState<CommunityFeedPost[]>([]);
   const [page, setPage] = useState(1);
@@ -71,7 +73,6 @@ export default function Community() {
 
   useEffect(() => {
     setCommunity(null);
-    setTab('posts');
     load();
   }, [load, me?.username]);
 
@@ -113,6 +114,8 @@ export default function Community() {
   const manages = role === 'OWNER' || role === 'MOD';
   const full = community.members >= community.limits.maxMembers;
   const tagById = new Map(community.tags.map((tag) => [tag.tagId, tag]));
+  // Settings solo existe para el equipo.
+  const shown: Tab = tab === 'settings' && !manages ? 'posts' : tab;
   const tabs: { id: Tab; label: string }[] = [
     { id: 'posts', label: 'Posts' },
     { id: 'members', label: `Members · ${community.members}` },
@@ -211,8 +214,8 @@ export default function Community() {
             key={item.id}
             type="button"
             role="tab"
-            aria-selected={tab === item.id}
-            className={`rk-chip ${tab === item.id ? 'rk-chip-on' : ''}`}
+            aria-selected={shown === item.id}
+            className={`rk-chip ${shown === item.id ? 'rk-chip-on' : ''}`}
             onClick={() => setTab(item.id)}
           >
             {item.label}
@@ -220,7 +223,7 @@ export default function Community() {
         ))}
       </div>
 
-      {tab === 'posts' && (
+      {shown === 'posts' && (
         <div className="flex flex-col gap-4">
           {posts.map((post) => {
             const mine = post.user === me?.username;
@@ -269,9 +272,9 @@ export default function Community() {
         </div>
       )}
 
-      {tab === 'members' && <MembersPanel community={community} onChanged={load} />}
+      {shown === 'members' && <MembersPanel community={community} onChanged={load} />}
 
-      {tab === 'about' && (
+      {shown === 'about' && (
         <div className={styles.about}>
           <h2 className="rk-heading-sm mb-4">Rules</h2>
           <p className={styles.aboutText}>{community.rules || 'This community has not written its rules yet. The Rekko rules apply.'}</p>
@@ -288,7 +291,7 @@ export default function Community() {
         </div>
       )}
 
-      {tab === 'settings' && manages && <CommunitySettings community={community} onChanged={load} />}
+      {shown === 'settings' && <CommunitySettings community={community} onChanged={load} />}
     </div>
   );
 }

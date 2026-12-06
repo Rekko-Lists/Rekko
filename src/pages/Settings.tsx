@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
-import { CheckCircle, Lock, Palette, Plus, Settings as SettingsIcon, X, XCircle } from 'lucide-react';
+import { CheckCircle, Link2, Lock, Palette, Plus, Settings as SettingsIcon, X, XCircle } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import DiscordConnection from '@/components/ui/settings/DiscordConnection';
 import { useAuthStore } from '@/store/useAuthStore';
 import { authService } from '@/lib/authService';
 import { saveTheme } from '@/lib/theme';
@@ -23,12 +25,13 @@ const BIO_ID = 'settings-bio';
 const USERNAME_ID = 'settings-username';
 const EMAIL_ID = 'settings-new-email';
 
-type Section = 'general' | 'appearance' | 'security';
+type Section = 'general' | 'appearance' | 'connections' | 'security';
 type Action = 'username' | 'bio' | 'links' | 'email' | 'verify' | 'password';
 
 const SECTIONS: { id: Section; label: string; icon: React.ElementType }[] = [
   { id: 'general',    label: 'General',    icon: SettingsIcon },
   { id: 'appearance', label: 'Appearance', icon: Palette },
+  { id: 'connections', label: 'Connections', icon: Link2 },
   { id: 'security',   label: 'Security',   icon: Lock },
 ];
 
@@ -55,7 +58,11 @@ const styles = {
 
 export default function Settings() {
   const { user, setUser } = useAuthStore();
-  const [section, setSection] = useState<Section>('general');
+  const [searchParams] = useSearchParams();
+  // ?section=connections: a donde vuelve Discord tras vincular la cuenta.
+  const [section, setSection] = useState<Section>(
+    SECTIONS.some((s) => s.id === searchParams.get('section')) ? (searchParams.get('section') as Section) : 'general',
+  );
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
   const [themeSaving, setThemeSaving] = useState(false);
   const [themeError, setThemeError] = useState('');
@@ -375,6 +382,12 @@ export default function Settings() {
                 checked={seasonalDecor}
                 onChange={setSeasonalDecor}
               />
+            </SettingsSection>
+          )}
+
+          {section === 'connections' && (
+            <SettingsSection title="Connections">
+              <DiscordConnection />
             </SettingsSection>
           )}
 

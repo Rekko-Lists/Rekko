@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trash2 } from 'lucide-react';
+import CommunityDiscordPanel from '@/components/community/CommunityDiscordPanel';
 import { extractApiError } from '@/lib/apiErrors';
 import {
   createTag,
@@ -207,13 +208,15 @@ export default function CommunitySettings({ community, onChanged }: Props) {
         <p className={styles.note} role="status">{tagNote}</p>
       </div>
 
+      <CommunityDiscordPanel community={community} />
+
       {isOwner && (
         <div className={styles.card}>
-          <h2 className={styles.title}>Discord</h2>
+          <h2 className={styles.title}>Discord webhook</h2>
           <p className={`${styles.hint} mb-3 !mt-0`}>
             {community.discordConnected
-              ? 'Connected: every new post here is announced in your Discord channel.'
-              : 'Paste a webhook URL from your Discord channel (Edit channel, Integrations, Webhooks) and every new post here is announced there.'}
+              ? 'Connected: every new post here is announced in your Discord channel. With the bot connected, posts go through the bot instead.'
+              : 'The simple option, no bot needed: paste a webhook URL from your Discord channel (Edit channel, Integrations, Webhooks) and every new post here is announced there.'}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <input
