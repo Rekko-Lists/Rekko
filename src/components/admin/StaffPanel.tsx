@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import MemberSearch from '@/components/admin/MemberSearch';
 import { Link } from 'react-router-dom';
 import Avatar from '@/components/ui/common/Avatar';
 import RoleTag from '@/components/ui/common/RoleTag';
@@ -105,14 +106,7 @@ export default function StaffPanel() {
         <div className={styles.formRow}>
           <label className={styles.field}>
             <span className="rk-label">Username</span>
-            <input
-              className="rk-input h-[42px]"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="e.g. srovira"
-              autoComplete="off"
-              spellCheck={false}
-            />
+            <MemberSearch value={username} onChange={setUsername} />
           </label>
           <label className="flex flex-col gap-1">
             <span className="rk-label">Role</span>

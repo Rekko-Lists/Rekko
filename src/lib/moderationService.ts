@@ -73,8 +73,12 @@ export async function reportCommunity(slug: string, reason: ReportReason, note?:
   await api.post(`/community/${encodeURIComponent(slug)}/report`, { reason, note: note?.trim() || undefined });
 }
 
-export async function getCommunityQueue(): Promise<QueuedCommunity[]> {
-  const res = await api.get<{ data: { communities: QueuedCommunity[] } }>('/admin/communities');
+/** Without a query: reported or disabled communities. With one: any community matching it. */
+export async function getCommunityQueue(query = '', signal?: AbortSignal): Promise<QueuedCommunity[]> {
+  const res = await api.get<{ data: { communities: QueuedCommunity[] } }>('/admin/communities', {
+    params: query ? { q: query } : undefined,
+    signal,
+  });
   return res.data.data.communities;
 }
 
@@ -172,3 +176,14 @@ export async function getMyWarnings(): Promise<PendingWarning[]> {
 }
 
 export const acknowledgeWarning = (sanctionId: number) => api.post(`/admin/my-warnings/${sanctionId}/ack`);
+
+export interface MemberMatch {
+  username: string;
+  profileImage: string;
+  role: UserRole;
+}
+
+export async function searchMembers(query: string, signal?: AbortSignal): Promise<MemberMatch[]> {
+  const res = await api.get<{ data: { users: MemberMatch[] } }>('/admin/users/search', { params: { q: query }, signal });
+  return res.data.data.users;
+}

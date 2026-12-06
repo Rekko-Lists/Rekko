@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import MemberSearch from '@/components/admin/MemberSearch';
 import Avatar from '@/components/ui/common/Avatar';
 import RoleTag from '@/components/ui/common/RoleTag';
 import Spinner from '@/components/ui/common/Spinner';
@@ -191,12 +192,13 @@ export default function SanctionsPanel({ isAdmin, target }: Props) {
       >
         <label className={styles.field}>
           <span className="rk-label">Member</span>
-          <input
-            className="rk-input h-[42px]"
+          <MemberSearch
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Username"
-            autoComplete="off"
+            onChange={setQuery}
+            onPick={(username) => {
+              setDone('');
+              void lookup(username);
+            }}
           />
         </label>
         <button type="submit" className="rk-btn rk-btn-primary !h-[42px]" disabled={loading || !query.trim()}>

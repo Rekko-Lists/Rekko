@@ -18,6 +18,7 @@ const styles = {
   root: 'max-w-[860px] px-4 py-6 font-gabarito md:px-8 md:py-8',
   title: 'rk-heading !text-[26px]',
   intro: 'mb-6 mt-3 max-w-[62ch] text-[14px] leading-snug text-text-secondary',
+  search: 'mb-5 flex flex-col gap-1',
   bar: 'mb-3 flex items-center justify-between gap-3 text-[13px] text-text-secondary',
   list: 'rk-card divide-y divide-border-light',
   row: 'flex flex-col gap-3 p-4 sm:flex-row sm:items-start',
@@ -53,17 +54,28 @@ export default function CommunitiesPanel({ isAdmin }: { isAdmin: boolean }) {
   const [asking, setAsking] = useState<{ slug: string; action: 'disable' | 'delete' } | null>(null);
   const [reason, setReason] = useState('');
 
+  // Con texto, la lista pasa de "la cola" a "lo que coincide": asi se puede
+  // gestionar una comunidad que nadie ha reportado.
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    const term = search.trim();
+    const timer = window.setTimeout(() => setQuery(term.length >= 2 ? term : ''), 220);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      setItems(await getCommunityQueue());
+      setItems(await getCommunityQueue(query));
     } catch (err) {
       setError(extractApiError(err, 'Could not load the communities.'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [query]);
 
   useEffect(() => {
     void load();
@@ -95,16 +107,37 @@ export default function CommunitiesPanel({ isAdmin }: { isAdmin: boolean }) {
           : 'After that the case goes to the admins, who can bring it back or delete it.'}
       </p>
 
+      <label className={styles.search}>
+        <span className="rk-label">Find a community</span>
+        <input
+          type="search"
+          className="rk-input h-[42px]"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name or address to manage any community"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </label>
+
       {error && <p className={styles.error} role="alert">{error}</p>}
 
       {loading ? (
         <div className="flex justify-center py-16"><Spinner /></div>
       ) : items.length === 0 ? (
-        <div className={styles.empty}>Nothing to review. No community is reported or disabled.</div>
+        <div className={styles.empty}>
+          {query
+            ? `No community matches “${query}”.`
+            : 'Nothing to review. No community is reported or disabled.'}
+        </div>
       ) : (
         <>
           <div className={styles.bar}>
-            <span>{items.length === 1 ? '1 community' : `${items.length} communities`} to look at</span>
+            <span>
+              {query
+                ? `${items.length === 1 ? '1 community matches' : `${items.length} communities match`} “${query}”`
+                : `${items.length === 1 ? '1 community' : `${items.length} communities`} to look at`}
+            </span>
             <button type="button" className="rk-link text-[13px]" onClick={load}>Refresh</button>
           </div>
           <ul className={styles.list}>
@@ -202,14 +235,16 @@ export default function CommunitiesPanel({ isAdmin }: { isAdmin: boolean }) {
                     </Link>
                     {!item.disabledAt && (
                       <>
-                        <button
-                          type="button"
-                          className={styles.ghost}
-                          disabled={isBusy}
-                          onClick={() => run(item.slug, () => dismissCommunityReports(item.slug))}
-                        >
-                          Keep community
-                        </button>
+                        {item.reports > 0 && (
+                          <button
+                            type="button"
+                            className={styles.ghost}
+                            disabled={isBusy}
+                            onClick={() => run(item.slug, () => dismissCommunityReports(item.slug))}
+                          >
+                            Keep community
+                          </button>
+                        )}
                         <button
                           type="button"
                           className={styles.danger}
