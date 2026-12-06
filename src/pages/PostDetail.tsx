@@ -35,8 +35,8 @@ const COMMENTS_LIMIT = 30;
 const styles = {
   page: "min-h-full bg-app-bg font-gabarito",
   shell:
-    "mx-auto grid max-w-[1500px] grid-cols-1 gap-5 px-4 min-h-[calc(100vh-var(--header-height,70px))] xl:grid-cols-[260px_minmax(0,920px)_260px] xl:px-[4%]",
-  main: "min-w-0 border-x border-border bg-app-bg",
+    "mx-auto grid max-w-[1500px] grid-cols-1 gap-5 px-4 min-h-[calc(100vh-var(--header-height,70px))] xl:grid-cols-[260px_minmax(0,760px)_260px] xl:justify-center xl:px-[4%]",
+  main: "flex min-w-0 flex-col gap-4 py-5",
   state: "px-6 py-8 text-center text-text-muted",
   error: "px-6 py-8 text-center text-status-red",
   backTop:

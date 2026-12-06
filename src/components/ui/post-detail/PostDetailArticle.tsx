@@ -1,4 +1,4 @@
-import { Heart, MessageCircle, Share2, Trash2 } from "lucide-react";
+import { Heart, MessageCircle, MoreHorizontal, Share2, Trash2 } from "lucide-react";
 import RoleTag from "@/components/ui/common/RoleTag";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -20,25 +20,29 @@ interface Props {
 }
 
 const styles = {
-  postHeader: "flex items-center gap-3 px-6 py-4 border-b border-border",
-  meta: "flex flex-col flex-1 min-w-0",
-  username: "text-sm text-text-main truncate hover:text-primary",
-  time: "text-xs text-text-muted",
-  menuWrap: "relative",
-  menuBtn: "text-text-muted min-w-11 min-h-11 inline-flex items-center justify-center cursor-pointer select-none",
-  menuPanel: "absolute right-0 top-full z-20 w-28 rounded-card border border-border bg-surface p-1 shadow-card",
-  menuItemDanger: "w-full rounded-btn px-3 py-2 text-left text-xs text-status-red hover:bg-border-light flex items-center gap-1.5",
-  postBody: "px-6 py-5 border-b border-border",
-  title: "text-[18px] text-text-main font-semibold mb-2 break-words",
-  text: "text-sm text-text-main leading-relaxed max-w-[980px] break-words",
-  media: "mt-8 flex flex-col items-start gap-6 md:flex-row md:justify-between md:gap-8",
-  related: "w-full max-w-[420px] flex flex-col gap-2 md:min-w-[260px]",
-  relLabel: "text-sm text-text-main",
-  photoWrap:
-    "w-full max-w-[460px] max-h-[290px] rounded-card overflow-hidden bg-gradient-to-br from-slate-500 to-slate-800 md:ml-auto",
-  photo: "block max-h-[290px] w-full object-contain",
-  actions: "mt-4 flex items-center gap-4 text-sm text-text-secondary",
-  actionBtn: "flex items-center gap-1.5 hover:text-primary transition-colors",
+  card: "rk-card relative font-gabarito",
+  // Las recomendaciones llevan la regla naranja arriba, como en el feed.
+  recRule: "absolute left-5 top-[-1.5px] h-[3px] w-12 bg-primary",
+  postHeader: "flex items-center gap-3 px-5 pt-4",
+  meta: "min-w-0 flex-1",
+  nameRow: "flex flex-wrap items-center gap-x-2 gap-y-1",
+  username: "truncate text-[15px] font-medium leading-tight text-text-main hover:text-primary",
+  time: "mt-0.5 block text-[12px] text-text-muted",
+  menuWrap: "relative -mr-2",
+  menuBtn:
+    "inline-flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-btn text-text-muted hover:bg-border-light/60 hover:text-text-main",
+  menuPanel: "absolute right-0 top-full z-20 w-32 rounded-card border border-border bg-surface p-1 shadow-card",
+  menuItemDanger:
+    "flex w-full items-center gap-1.5 rounded-[4px] px-3 py-2 text-left text-[13px] text-status-red hover:bg-border-light/60",
+  postBody: "px-5 pb-4 pt-3",
+  title: "break-words text-[22px] font-medium leading-snug text-text-main",
+  text: "mt-2 max-w-[68ch] whitespace-pre-line break-words text-[15px] leading-relaxed text-text-main",
+  photoWrap: "mt-4 overflow-hidden rounded-card border border-border-light bg-app-bg",
+  photo: "mx-auto block max-h-[520px] w-full object-contain",
+  related: "mt-4 border-t border-border-light pt-3",
+  relLabel: "mb-2 block text-[12px] text-text-muted",
+  actions: "flex items-center gap-1 border-t border-border-light px-3 py-1.5 text-[14px] text-text-secondary",
+  actionBtn: "inline-flex h-10 items-center gap-1.5 rounded-btn px-2.5 hover:text-primary transition-colors",
 };
 
 export default function PostDetailArticle({
@@ -66,17 +70,22 @@ export default function PostDetailArticle({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [menuOpen]);
 
+  const isRecommendation = post.type === "RECOMMENDATION";
+
   return (
-    <article>
+    <article className={styles.card}>
+      {isRecommendation && <span className={styles.recRule} aria-hidden="true" />}
       <header className={styles.postHeader}>
         <Avatar src={post.user?.profileImage} username={post.user?.username ?? "Unknown"} size="sm" />
         <div className={styles.meta}>
-          <Link to={post.user?.username ? `/profile/${post.user.username}` : "#"} className={styles.username}>
-            {post.user?.username ?? "Deleted user"}
-          </Link>
-          <RoleTag role={post.user?.role} />
+          <div className={styles.nameRow}>
+            <Link to={post.user?.username ? `/profile/${post.user.username}` : "#"} className={styles.username}>
+              {post.user?.username ?? "Deleted user"}
+            </Link>
+            <RoleTag role={post.user?.role} />
+          </div>
           <span className={styles.time}>
-            {post.type === "RECOMMENDATION" ? "Recommendation · " : ""}
+            {isRecommendation ? "Recommendation · " : ""}
             {formatPostTime(post.createdAt)}
           </span>
         </div>
@@ -88,7 +97,7 @@ export default function PostDetailArticle({
               onClick={() => setMenuOpen((v) => !v)}
               aria-label="Post options"
             >
-              ···
+              <MoreHorizontal size={18} />
             </button>
             {menuOpen && (
               <div className={styles.menuPanel}>
@@ -100,7 +109,7 @@ export default function PostDetailArticle({
                     onDelete();
                   }}
                 >
-                  <Trash2 size={12} /> Delete
+                  <Trash2 size={13} /> Delete
                 </button>
               </div>
             )}
@@ -112,39 +121,43 @@ export default function PostDetailArticle({
         <h1 className={styles.title}>{post.title}</h1>
         {post.description && <p className={styles.text}>{post.description}</p>}
 
-        <div className={styles.media}>
-          {relatedAnimes.length > 0 && (
-            <div className={styles.related}>
-              <span className={styles.relLabel}>Related to:</span>
-              <AnimeCovers
-                animes={relatedAnimes.slice(0, 5)}
-                showAddBtn={false}
-                className="flex-wrap"
-                onAnimeClick={onAnimeClick}
-              />
-            </div>
-          )}
-          {post.photo && (
-            <div className={styles.photoWrap}>
-              <img src={post.photo} alt="" className={styles.photo} />
-            </div>
-          )}
-        </div>
+        {post.photo && (
+          <div className={styles.photoWrap}>
+            <img src={post.photo} alt="" className={styles.photo} />
+          </div>
+        )}
 
-        <div className={styles.actions}>
-          <button type="button" className={`${styles.actionBtn} ${post.hasLiked ? "text-primary" : ""}`} onClick={onLike}>
-            <Heart size={16} fill={post.hasLiked ? "currentColor" : "none"} />
-            <span>{post.likes}</span>
-          </button>
-          <span className={styles.actionBtn}>
-            <MessageCircle size={16} />
-            <span>{commentsTotal}</span>
-          </span>
-          <button type="button" className={styles.actionBtn} onClick={onShare}>
-            <Share2 size={16} />
-          </button>
-          {copied && <span role="status" className="text-xs text-text-secondary">Copied</span>}
-        </div>
+        {relatedAnimes.length > 0 && (
+          <div className={styles.related}>
+            <span className={styles.relLabel}>{isRecommendation ? "Recommends" : "Anime in this post"}</span>
+            <AnimeCovers
+              animes={relatedAnimes.slice(0, 10)}
+              showAddBtn={false}
+              className="flex-wrap"
+              onAnimeClick={onAnimeClick}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className={`${styles.actionBtn} ${post.hasLiked ? "text-primary" : ""}`}
+          onClick={onLike}
+          aria-label={post.hasLiked ? "Unlike" : "Like"}
+        >
+          <Heart size={17} fill={post.hasLiked ? "currentColor" : "none"} />
+          <span>{post.likes}</span>
+        </button>
+        <span className={`${styles.actionBtn} hover:!text-text-secondary`}>
+          <MessageCircle size={17} />
+          <span>{commentsTotal}</span>
+        </span>
+        <button type="button" className={styles.actionBtn} onClick={onShare} aria-label="Copy link">
+          <Share2 size={17} />
+        </button>
+        {copied && <span role="status" className="text-[12px] text-text-secondary">Link copied</span>}
       </div>
     </article>
   );

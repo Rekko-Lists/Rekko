@@ -12,15 +12,14 @@ interface Props {
 }
 
 const styles = {
-  commentForm: "px-6 py-5 border-b border-border bg-app-bg",
+  commentForm: "rk-card p-4 font-gabarito",
   commentComposer: "flex gap-3",
   composerBody: "min-w-0 flex-1",
   commentBox:
-    "w-full min-h-[92px] resize-y rounded-card border border-border bg-surface px-4 py-3 text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary",
-  formFooter: "mt-3 flex items-center justify-between gap-3",
+    "w-full min-h-[84px] resize-y rounded-btn border-[1.5px] border-border bg-app-bg px-3 py-2.5 text-[15px] leading-snug text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary",
+  formFooter: "mt-2 flex items-center justify-between gap-3",
   formHint: "text-xs text-text-muted",
-  submit:
-    "h-9 px-5 rounded-pill bg-primary text-white text-sm font-semibold hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed",
+  submit: "rk-btn rk-btn-primary !h-9 !text-[14px] disabled:cursor-not-allowed disabled:opacity-50",
 };
 
 export default function CommentComposer({
@@ -41,11 +40,11 @@ export default function CommentComposer({
             onChange={(event) => onMessageChange(event.target.value)}
             className={styles.commentBox}
             maxLength={2000}
-            placeholder={isAuthenticated ? "Write a comment..." : "Sign in to comment"}
+            placeholder={isAuthenticated ? "Write a comment" : "Log in to comment"}
             disabled={submitting || !isAuthenticated}
           />
           <div className={styles.formFooter}>
-            <span className={styles.formHint}>Comments currently support text only. {message.length}/2000</span>
+            <span className={styles.formHint}>{message.length} / 2000</span>
             <button
               type="submit"
               className={styles.submit}
