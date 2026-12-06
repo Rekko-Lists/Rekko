@@ -25,6 +25,7 @@ import {
 import { deletePost, likePost, toFeedPost, unlikePost } from '@/lib/postService';
 import { useAuthStore } from '@/store/useAuthStore';
 import type { Post } from '@/store/useFeedStore';
+import CommunityChat from '@/components/community/CommunityChat';
 import { usePostComposer } from '@/store/usePostComposer';
 
 const styles = {
@@ -34,6 +35,14 @@ const styles = {
   pageOnBackdrop: 'min-h-[calc(100vh-var(--header-height,70px))] bg-app-bg/90',
   header: 'rk-card mb-4 overflow-hidden',
   banner: 'h-[120px] w-full bg-cover bg-center sm:h-[150px]',
+  // The official community wears Rekko's own look: the Explore banner and the clouds at the foot.
+  officialBackdrop:
+    "min-h-[calc(100vh-var(--header-height,70px))] bg-[url('/rekko_clouds_fullhd.png')] bg-[length:100%_auto] bg-fixed bg-bottom bg-no-repeat",
+  officialBanner: 'relative flex h-[120px] items-center overflow-hidden bg-[#FF8A00] sm:h-[150px]',
+  officialClouds: 'pointer-events-none absolute inset-0 bg-[url("/bg-clouds-banner.png")] bg-cover bg-center',
+  officialLogo: 'relative ml-[7%] w-[220px] max-w-[42vw] object-contain drop-shadow-[0_2px_2px_rgba(0,0,0,0.18)]',
+  officialSword:
+    'absolute right-[7%] top-1/2 h-[96px] -translate-y-[42%] object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.2)] sm:h-[124px]',
   headBody: 'flex flex-wrap items-start gap-3.5 p-4',
   name: 'text-[24px] font-medium leading-tight text-text-main',
   meta: 'mt-1 text-[13px] text-text-secondary',
@@ -49,7 +58,7 @@ const styles = {
   aboutText: 'whitespace-pre-line text-[14px] leading-relaxed text-text-main',
 };
 
-type Tab = 'posts' | 'members' | 'links' | 'about' | 'settings';
+type Tab = 'posts' | 'chat' | 'members' | 'links' | 'about' | 'settings';
 type CommunityFeedPost = Post & { member: MemberCard | null };
 
 export default function Community() {
@@ -62,7 +71,10 @@ export default function Community() {
   const [error, setError] = useState('');
   const [searchParams] = useSearchParams();
   // ?tab=settings: a donde vuelve Discord tras anadir el bot.
-  const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'settings' ? 'settings' : 'posts');
+  const [tab, setTab] = useState<Tab>(() => {
+    const asked = searchParams.get('tab');
+    return asked === 'settings' || asked === 'chat' ? asked : 'posts';
+  });
   const [note, setNote] = useState('');
   const [reporting, setReporting] = useState(false);
   const [posts, setPosts] = useState<CommunityFeedPost[]>([]);
@@ -120,7 +132,9 @@ export default function Community() {
   if (!community) return <div className="flex justify-center py-24"><Spinner /></div>;
 
   const role = community.membership?.role;
-  const manages = role === 'OWNER' || role === 'MOD';
+  // Settings y moderacion dependen de los permisos que den sus tags.
+  const manages = community.permissions.length > 0;
+  const moderates = community.permissions.includes('CONTENT');
   const isStaff = canModerate(me?.role);
   // Inhabilitada: el dueno solo ve el aviso; el equipo de Rekko, tambien los posts.
   const locked = Boolean(community.disabledAt) && !isStaff;
@@ -136,13 +150,18 @@ export default function Community() {
     }
   }
 
-  const full = community.members >= community.limits.maxMembers;
+  const maxMembers = community.limits.maxMembers;
+  const full = maxMembers !== null && community.members >= maxMembers;
   const tagById = new Map(community.tags.map((tag) => [tag.tagId, tag]));
   // Settings solo existe para el equipo.
   const hasLinks = community.links.length > 0;
-  const shown: Tab = (tab === 'settings' && !manages) || (tab === 'links' && !hasLinks) ? 'posts' : tab;
+  const shown: Tab =
+    (tab === 'settings' && !manages) || (tab === 'links' && !hasLinks) || (tab === 'chat' && !community.chat.enabled)
+      ? 'posts'
+      : tab;
   const tabs: { id: Tab; label: string }[] = [
     { id: 'posts', label: 'Posts' },
+    ...(community.chat.enabled ? [{ id: 'chat' as Tab, label: 'Chat' }] : []),
     { id: 'members', label: `Members · ${community.members}` },
     ...(hasLinks ? [{ id: 'links' as Tab, label: 'Links' }] : []),
     { id: 'about', label: 'About' },
@@ -186,22 +205,31 @@ export default function Community() {
 
   return (
     <div
-      className={community.background ? styles.backdrop : undefined}
+      className={community.background ? styles.backdrop : community.official ? styles.officialBackdrop : undefined}
       style={community.background ? { backgroundImage: `url(${community.background})` } : undefined}
     >
     <div className={`${styles.page} ${community.background ? styles.pageOnBackdrop : ''}`}>
       <Seo title={community.name} description={community.description ?? `${community.name}, a community on Rekko.`} />
 
       <header className={styles.header} style={{ borderTop: `3px solid ${community.accentColor ?? '#FF9E00'}` }}>
-        {community.banner && <div className={styles.banner} style={{ backgroundImage: `url(${community.banner})` }} />}
+        {community.banner ? (
+          <div className={styles.banner} style={{ backgroundImage: `url(${community.banner})` }} />
+        ) : community.official ? (
+          <div className={styles.officialBanner} aria-hidden="true">
+            <div className={styles.officialClouds} />
+            <img src="/RekkoText.png" alt="" className={styles.officialLogo} />
+            <img src="/RekkoSwordBanner.png" alt="" className={styles.officialSword} />
+          </div>
+        ) : null}
         <div className={styles.headBody}>
           <CommunityIcon name={community.name} icon={community.icon} accentColor={community.accentColor} size={64} />
           <div className="min-w-0 flex-1">
             <h1 className={styles.name}>{community.name}</h1>
             <p className={styles.meta}>
-              {community.members} of {community.limits.maxMembers} members · started by{' '}
+              {community.official && <span className="font-medium text-primary-dark">Official · </span>}
+              {maxMembers === null ? `${community.members} members` : `${community.members} of ${maxMembers} members`} · started by{' '}
               <Link to={`/profile/${community.owner}`} className="rk-link">@{community.owner}</Link>
-              {role ? ` · you are ${role === 'OWNER' ? 'the owner' : role === 'MOD' ? 'a mod' : 'a member'}` : ''}
+              {role ? ` · you are ${role === 'OWNER' ? 'the owner' : 'a member'}` : ''}
             </p>
             {community.description && <p className={styles.text}>{community.description}</p>}
             <PinnedLinks links={community.links} />
@@ -286,7 +314,7 @@ export default function Community() {
             const showStrip = member && (member.alias || member.tagIds.length > 0 || member.role !== 'MEMBER');
             return (
               <div key={post.id}>
-                {(showStrip || (manages && !mine)) && (
+                {(showStrip || (moderates && !mine)) && (
                   <div className={styles.strip}>
                     {member?.alias && <span className={styles.stripName}>{member.alias}</span>}
                     {member && member.role !== 'MEMBER' && <span>{ROLE_LABEL[member.role]}</span>}
@@ -294,7 +322,7 @@ export default function Community() {
                       const tag = tagById.get(id);
                       return tag ? <TagChip key={id} tag={tag} /> : null;
                     })}
-                    {manages && !mine && (
+                    {moderates && !mine && (
                       <button
                         type="button"
                         className="ml-auto text-status-red hover:underline"
@@ -326,6 +354,8 @@ export default function Community() {
           )}
         </div>
       )}
+
+      {shown === 'chat' && <CommunityChat community={community} onJoin={() => membership('join')} />}
 
       {shown === 'members' && <MembersPanel community={community} onChanged={load} />}
 

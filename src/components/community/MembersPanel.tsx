@@ -8,7 +8,8 @@ import {
   getMembers,
   kickMember,
   ROLE_LABEL,
-  setMemberRole,
+  myRank,
+  rankOfTags,
   setMemberTags,
   setMyAlias,
   type Community,
@@ -45,9 +46,10 @@ export default function MembersPanel({ community, onChanged }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
 
-  const myRole = community.membership?.role;
-  const isOwner = myRole === 'OWNER';
-  const manages = isOwner || myRole === 'MOD';
+  // Con "Manage members" se reparten tags y se expulsa, siempre hacia abajo.
+  const manages = community.permissions.includes('MEMBERS');
+  const rank = myRank(community);
+  const reachable = (tagId: number) => (tagById.get(tagId)?.position ?? -1) > rank;
   const tagById = new Map(community.tags.map((tag) => [tag.tagId, tag]));
 
   const load = useCallback(() => {
@@ -105,7 +107,8 @@ export default function MembersPanel({ community, onChanged }: Props) {
 
       <div className={styles.list}>
         {members.map((member) => {
-          const canTouch = manages && member.role !== 'OWNER' && !(member.role === 'MOD' && !isOwner);
+          const canTouch =
+            manages && member.username !== me?.username && rankOfTags(community, member.tagIds, member.role) > rank;
           return (
             <div key={member.username} className={styles.row}>
               <Avatar src={member.profileImage} username={member.username} size="sm" />
@@ -140,17 +143,6 @@ export default function MembersPanel({ community, onChanged }: Props) {
                       Tags
                     </button>
                   )}
-                  {isOwner && member.role !== 'OWNER' && (
-                    <button
-                      type="button"
-                      className={styles.action}
-                      onClick={() =>
-                        run(() => setMemberRole(community.slug, member.username, member.role === 'MOD' ? 'MEMBER' : 'MOD'))
-                      }
-                    >
-                      {member.role === 'MOD' ? 'Remove mod' : 'Make mod'}
-                    </button>
-                  )}
                   {canTouch && (
                     <button
                       type="button"
@@ -175,9 +167,11 @@ export default function MembersPanel({ community, onChanged }: Props) {
                           type="checkbox"
                           className="accent-primary"
                           checked={picked.includes(tag.tagId)}
+                          disabled={!reachable(tag.tagId)}
+                          title={reachable(tag.tagId) ? undefined : 'This tag is at or above your own'}
                           onChange={() => toggle(tag.tagId)}
                         />
-                        <TagChip tag={tag} />
+                        <span className={reachable(tag.tagId) ? '' : 'opacity-50'}><TagChip tag={tag} /></span>
                       </label>
                     ))}
                   </div>

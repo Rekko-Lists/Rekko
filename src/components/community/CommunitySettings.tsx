@@ -1,11 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import CommunityDiscordPanel from '@/components/community/CommunityDiscordPanel';
 import CommunityLinksPanel from '@/components/community/CommunityLinksPanel';
 import { extractApiError } from '@/lib/apiErrors';
 import {
+  CHAT_SLOWMODE_CHOICES,
+  COMMUNITY_PERMISSIONS,
   createTag,
+  myRank,
+  reorderTags,
   deleteCommunity,
   deleteTag,
   updateCommunity,
@@ -14,6 +18,7 @@ import {
   uploadCommunityImage,
   type Community,
   type CommunityImageKind,
+  type CommunityPermission,
   type CommunityTag,
 } from '@/lib/communityService';
 
@@ -32,6 +37,13 @@ const styles = {
   hint: 'mt-1 text-[12px] leading-snug text-text-secondary',
   note: 'mt-2 min-h-[18px] text-[13px] text-text-secondary',
   tagRow: 'mb-2 flex flex-wrap items-center gap-2',
+  tagBox: 'mb-2 rounded-btn border border-border-light p-2.5',
+  tagHead: 'flex flex-wrap items-center gap-2',
+  tagMeta: 'mt-2 text-[12px] leading-snug text-text-secondary',
+  perms: 'mt-3 grid gap-x-4 gap-y-2 border-t border-border-light pt-3 sm:grid-cols-2',
+  perm: 'flex cursor-pointer items-start gap-2 text-[13px] leading-snug text-text-main',
+  permHint: 'block text-[12px] text-text-secondary',
+  locked: 'mb-2 flex flex-wrap items-center gap-2 rounded-btn border border-border-light px-2.5 py-2 text-[13px] text-text-secondary',
   color: 'h-10 w-12 cursor-pointer rounded-[6px] border border-border bg-transparent p-1',
   icon: 'rk-btn rk-btn-ghost !h-10 !w-10 !px-0',
 };
@@ -44,42 +56,168 @@ interface Props {
   onChanged: () => void;
 }
 
-function TagEditor({ slug, tag, onChanged }: { slug: string; tag: CommunityTag; onChanged: () => void }) {
+const permissionLabel = (value: CommunityPermission) =>
+  COMMUNITY_PERMISSIONS.find((item) => item.value === value)?.label ?? value;
+
+function describe(tag: CommunityTag): string {
+  if (tag.isDefault) return 'Given to everyone who joins.';
+  if (tag.permissions.length === 0) return 'Decorative: no permissions.';
+  return tag.permissions.map(permissionLabel).join(' · ');
+}
+
+interface TagEditorProps {
+  community: Community;
+  tag: CommunityTag;
+  index: number;
+  onChanged: () => void;
+  onError: (message: string) => void;
+}
+
+function TagEditor({ community, tag, index, onChanged, onError }: TagEditorProps) {
+  const slug = community.slug;
+  const isOwner = community.membership?.role === 'OWNER' || myRank(community) === -1;
+  // Las tags a su altura o por encima se ven, pero no se tocan.
+  const editable = tag.position > myRank(community);
   const [name, setName] = useState(tag.name);
   const [color, setColor] = useState(tag.color);
-  const dirty = name.trim() !== tag.name || color.toUpperCase() !== tag.color.toUpperCase();
+  const [permissions, setPermissions] = useState<CommunityPermission[]>(tag.permissions);
+  const [isDefault, setIsDefault] = useState(tag.isDefault);
+  const [open, setOpen] = useState(false);
+
+  const dirty =
+    name.trim() !== tag.name ||
+    color.toUpperCase() !== tag.color.toUpperCase() ||
+    isDefault !== tag.isDefault ||
+    [...permissions].sort().join() !== [...tag.permissions].sort().join();
+
+  if (!editable) {
+    return (
+      <div className={styles.locked}>
+        <span className="h-2.5 w-2.5 rounded-full" style={{ background: tag.color }} aria-hidden="true" />
+        <span className="font-medium text-text-main">{tag.name}</span>
+        <span>· {describe(tag)}</span>
+        <span className="ml-auto">Above your own tag</span>
+      </div>
+    );
+  }
+
+  function toggle(value: CommunityPermission) {
+    setPermissions((prev) => (prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value]));
+    setIsDefault(false);
+  }
+
+  function move(step: -1 | 1) {
+    const order = community.tags.map((item) => item.tagId);
+    const target = index + step;
+    if (target < 0 || target >= order.length) return;
+    [order[index], order[target]] = [order[target], order[index]];
+    reorderTags(slug, order).then(onChanged).catch((err) => onError(extractApiError(err, 'Could not reorder the tags.')));
+  }
+
   return (
-    <div className={styles.tagRow}>
-      <input type="color" className={styles.color} value={color} onChange={(e) => setColor(e.target.value)} aria-label={`Colour of ${tag.name}`} />
-      <input className="rk-input min-w-0 flex-1" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} aria-label="Tag name" />
+    <div className={styles.tagBox}>
+      <div className={styles.tagHead}>
+        <input type="color" className={styles.color} value={color} onChange={(e) => setColor(e.target.value)} aria-label={`Colour of ${tag.name}`} />
+        <input className="rk-input min-w-0 flex-1" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} aria-label="Tag name" />
+        {isOwner && (
+          <>
+            <button type="button" className={styles.icon} aria-label={`Move ${tag.name} up`} disabled={index === 0} onClick={() => move(-1)}>
+              <ArrowUp size={15} />
+            </button>
+            <button
+              type="button"
+              className={styles.icon}
+              aria-label={`Move ${tag.name} down`}
+              disabled={index === community.tags.length - 1}
+              onClick={() => move(1)}
+            >
+              <ArrowDown size={15} />
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          className={styles.icon}
+          aria-label={`Delete tag ${tag.name}`}
+          onClick={() => {
+            if (window.confirm(`Delete the tag "${tag.name}"? Members wearing it lose it.`)) {
+              deleteTag(slug, tag.tagId).then(onChanged).catch((err) => onError(extractApiError(err, 'Could not delete the tag.')));
+            }
+          }}
+        >
+          <Trash2 size={15} />
+        </button>
+      </div>
+
+      <p className={styles.tagMeta}>
+        {describe({ ...tag, permissions, isDefault })}{' '}
+        <button type="button" className="rk-link" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
+          {open ? 'Hide options' : 'Permissions and options'}
+        </button>
+      </p>
+
+      {open && (
+        <div className={styles.perms}>
+          {COMMUNITY_PERMISSIONS.map((item) => {
+            // Nadie reparte un permiso que no tiene.
+            const allowed = community.permissions.includes(item.value);
+            return (
+              <label key={item.value} className={`${styles.perm} ${allowed ? '' : 'cursor-not-allowed opacity-50'}`}>
+                <input
+                  type="checkbox"
+                  className="mt-0.5 accent-primary"
+                  checked={permissions.includes(item.value)}
+                  disabled={!allowed}
+                  onChange={() => toggle(item.value)}
+                />
+                <span>
+                  {item.label}
+                  <span className={styles.permHint}>{item.hint}</span>
+                </span>
+              </label>
+            );
+          })}
+          <label className={`${styles.perm} sm:col-span-2`}>
+            <input
+              type="checkbox"
+              className="mt-0.5 accent-primary"
+              checked={isDefault}
+              onChange={(e) => {
+                setIsDefault(e.target.checked);
+                if (e.target.checked) setPermissions([]);
+              }}
+            />
+            <span>
+              Give it to everyone who joins
+              <span className={styles.permHint}>A welcome tag cannot carry permissions.</span>
+            </span>
+          </label>
+        </div>
+      )}
+
       {dirty && (
         <button
           type="button"
-          className="rk-btn rk-btn-ghost"
-          onClick={() => updateTag(slug, tag.tagId, name.trim(), color).then(onChanged).catch(() => undefined)}
+          className="rk-btn rk-btn-primary mt-3 !h-9 !text-[14px]"
+          onClick={() =>
+            updateTag(slug, tag.tagId, { name: name.trim(), color, permissions, isDefault })
+              .then(onChanged)
+              .catch((err) => onError(extractApiError(err, 'Could not save the tag.')))
+          }
         >
-          Save
+          Save tag
         </button>
       )}
-      <button
-        type="button"
-        className={styles.icon}
-        aria-label={`Delete tag ${tag.name}`}
-        onClick={() => {
-          if (window.confirm(`Delete the tag "${tag.name}"? Members wearing it lose it.`)) {
-            deleteTag(slug, tag.tagId).then(onChanged).catch(() => undefined);
-          }
-        }}
-      >
-        <Trash2 size={15} />
-      </button>
     </div>
   );
 }
 
 export default function CommunitySettings({ community, onChanged }: Props) {
   const navigate = useNavigate();
-  const isOwner = community.membership?.role === 'OWNER';
+  // El dueño (o un admin de Rekko) lo ve todo; los demas, lo que permitan sus tags.
+  const isOwner = community.rank === -1;
+  const customises = community.permissions.includes('CUSTOMIZE');
+  const managesTags = community.permissions.includes('TAGS');
   const [name, setName] = useState(community.name);
   const [description, setDescription] = useState(community.description ?? '');
   const [rules, setRules] = useState(community.rules ?? '');
@@ -89,7 +227,19 @@ export default function CommunitySettings({ community, onChanged }: Props) {
   const [tagName, setTagName] = useState('');
   const [tagColor, setTagColor] = useState(DEFAULT_TAG_COLOR);
   const [tagNote, setTagNote] = useState('');
+  const [chatNote, setChatNote] = useState('');
   const [webhook, setWebhook] = useState('');
+
+  async function saveChat(changes: { chatEnabled?: boolean; chatSlowmode?: number }) {
+    setChatNote('');
+    try {
+      await updateCommunity(community.slug, changes);
+      onChanged();
+      setChatNote('Saved.');
+    } catch (err) {
+      setChatNote(extractApiError(err, 'Could not save the chat settings.'));
+    }
+  }
   const [discordNote, setDiscordNote] = useState('');
 
   async function saveDetails(event: FormEvent) {
@@ -140,7 +290,7 @@ export default function CommunitySettings({ community, onChanged }: Props) {
     event.preventDefault();
     setTagNote('');
     try {
-      await createTag(community.slug, tagName.trim(), tagColor);
+      await createTag(community.slug, { name: tagName.trim(), color: tagColor });
       setTagName('');
       onChanged();
     } catch (err) {
@@ -162,7 +312,7 @@ export default function CommunitySettings({ community, onChanged }: Props) {
 
   return (
     <div className="max-w-[640px]">
-      {isOwner && (
+      {customises && (
         <form className={styles.card} onSubmit={saveDetails}>
           <h2 className={styles.title}>Details</h2>
           <div className={styles.row}>
@@ -194,7 +344,7 @@ export default function CommunitySettings({ community, onChanged }: Props) {
         </form>
       )}
 
-      {isOwner && (
+      {customises && (
         <div className={styles.card}>
           <h2 className={styles.title}>Images</h2>
           {IMAGE_KINDS.map((kind) => (
@@ -221,13 +371,23 @@ export default function CommunitySettings({ community, onChanged }: Props) {
         </div>
       )}
 
+      {managesTags && (
       <div className={styles.card}>
         <h2 className={styles.title}>Tags</h2>
         <p className={`${styles.hint} mb-3 !mt-0`}>
-          Tags are yours to invent and hand out to members from the Members tab. {community.tags.length} of {community.limits.maxTags} used.
+          Tags work like roles: each one can carry permissions, and the order is the hierarchy. Whoever wears a tag can
+          only manage the tags and members below it. Hand them out from the Members tab. {community.tags.length} of{' '}
+          {community.limits.maxTags} used.
         </p>
-        {community.tags.map((tag) => (
-          <TagEditor key={`${tag.tagId}-${tag.name}-${tag.color}`} slug={community.slug} tag={tag} onChanged={onChanged} />
+        {community.tags.map((tag, index) => (
+          <TagEditor
+            key={`${tag.tagId}-${tag.name}-${tag.color}-${tag.position}-${tag.permissions.join()}-${tag.isDefault}`}
+            community={community}
+            tag={tag}
+            index={index}
+            onChanged={onChanged}
+            onError={setTagNote}
+          />
         ))}
         {community.tags.length < community.limits.maxTags && (
           <form className={`${styles.tagRow} mt-3`} onSubmit={addTag}>
@@ -238,8 +398,40 @@ export default function CommunitySettings({ community, onChanged }: Props) {
         )}
         <p className={styles.note} role="status">{tagNote}</p>
       </div>
+      )}
 
-      <CommunityLinksPanel community={community} onChanged={onChanged} />
+      {customises && (
+        <div className={styles.card}>
+          <h2 className={styles.title}>Chat</h2>
+          <label className="mb-3 flex cursor-pointer items-center gap-2 text-[14px] text-text-main">
+            <input
+              type="checkbox"
+              className="accent-primary"
+              checked={community.chat.enabled}
+              onChange={(e) => saveChat({ chatEnabled: e.target.checked })}
+            />
+            Members can use the general chat
+          </label>
+          <label className="rk-label" htmlFor="cs-slowmode">Slow mode</label>
+          <select
+            id="cs-slowmode"
+            className="rk-input h-[42px] w-full sm:w-[200px]"
+            value={community.chat.slowmode}
+            disabled={!community.chat.enabled}
+            onChange={(e) => saveChat({ chatSlowmode: Number(e.target.value) })}
+          >
+            {CHAT_SLOWMODE_CHOICES.map((choice) => (
+              <option key={choice.value} value={choice.value}>{choice.label}</option>
+            ))}
+          </select>
+          <p className={styles.hint}>
+            How long a member waits between two messages. Whoever can moderate content is not held back.
+          </p>
+          <p className={styles.note} role="status">{chatNote}</p>
+        </div>
+      )}
+
+      {customises && <CommunityLinksPanel community={community} onChanged={onChanged} />}
 
       <CommunityDiscordPanel community={community} />
 
