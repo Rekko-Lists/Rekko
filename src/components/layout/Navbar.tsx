@@ -105,8 +105,6 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
         <div className={styles.menu} role="menu">
           <Link to={`/profile/${user.username}`} className={styles.menuItem} role="menuitem">Profile</Link>
           <Link to="/list" className={styles.menuItem} role="menuitem">My list</Link>
-          {compact && <Link to="/communities" className={styles.menuItem} role="menuitem">Communities</Link>}
-          {compact && <Link to="/animedle" className={styles.menuItem} role="menuitem">Animedle</Link>}
           <Link to="/rekkap" className={styles.menuItem} role="menuitem">Rekkap</Link>
           <Link to="/leaderboard" className={styles.menuItem} role="menuitem">Leaderboard</Link>
           <Link to="/settings" className={styles.menuItem} role="menuitem">Settings</Link>

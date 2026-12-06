@@ -16,7 +16,8 @@ export default function Avatar({ src, username, size = 'sm', className = '' }: P
   return (
     <div className={`rounded-full overflow-hidden bg-border-light flex items-center justify-center flex-shrink-0 ${sizeMap[size]} ${className}`}>
       {src
-        ? <img src={src} alt={username ?? ''} className="w-full h-full object-cover" />
+        // Fondo blanco fijo: un avatar con transparencia (un logo negro) no se pierde en modo oscuro.
+        ? <img src={src} alt={username ?? ''} className="w-full h-full object-cover bg-[#ffffff]" />
         : <span className="font-gabarito font-semibold text-text-secondary">{initials}</span>
       }
     </div>
